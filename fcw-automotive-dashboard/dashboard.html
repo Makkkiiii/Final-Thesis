@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FCW Defender: live monitoring and evaluation of a V2V forward collision warning plausibility filter.">
+  <title>FCW Defender</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/live.css">
+  <link rel="stylesheet" href="css/views.css">
+  <link rel="stylesheet" href="css/charts.css">
+  <script>
+    // apply the saved theme before first paint
+    try { const t = localStorage.getItem("fcw-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
+    if (location.protocol === "file:") {
+      document.addEventListener("DOMContentLoaded", () => {
+        const b = document.getElementById("sim-banner");
+        b.hidden = false;
+        b.textContent = "This page was opened as a file, so the browser blocks its scripts. Double-click start-dashboard.bat instead (it serves the page at http://localhost:8000).";
+      });
+    }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v5M12 18v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m9 9 6 6M15 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12 18 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-dash" viewBox="0 0 24 24"><path d="M7 12h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/logo.svg" alt="" width="30" height="30">
+      <div><strong>FCW Defender</strong><small>V2V warning plausibility filter</small></div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Dashboard views">
+      <button role="tab" id="tab-live" aria-controls="view-live" aria-selected="true" data-view="live">Live</button>
+      <button role="tab" id="tab-experiment" aria-controls="view-experiment" aria-selected="false" tabindex="-1" data-view="experiment">Experiment</button>
+      <button role="tab" id="tab-results" aria-controls="view-results" aria-selected="false" tabindex="-1" data-view="results">Results</button>
+      <button role="tab" id="tab-device" aria-controls="view-device" aria-selected="false" tabindex="-1" data-view="device">Device</button>
+    </nav>
+
+    <div class="topbar-right">
+      <button class="pill" id="pill-defender" data-goto="device" title="Defender connection"><i class="dot"></i><span>Defender</span><b>Offline</b></button>
+      <button class="pill" id="pill-sender" data-goto="device" title="Sender connection"><i class="dot"></i><span>Sender</span><b>Offline</b></button>
+      <label class="switch" title="Run the built-in simulator instead of real hardware">
+        <input type="checkbox" id="demo-toggle">
+        <span class="switch-track" aria-hidden="true"></span>
+        <span>Demo</span>
+      </label>
+      <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch to light theme"><svg><use href="#i-sun"/></svg></button>
+    </div>
+  </header>
+
+  <div id="sim-banner" class="sim-banner" hidden>SIMULATED TELEMETRY: demo mode is on. No hardware data is being shown.</div>
+
+  <main id="main">
+    <!-- ================= LIVE ================= -->
+    <section id="view-live" class="view" role="tabpanel" aria-labelledby="tab-live">
+      <div id="verdict" class="verdict idle" aria-live="polite">
+        <div class="verdict-icon"><svg><use href="#i-scan"/></svg></div>
+        <div class="verdict-text">
+          <strong id="verdict-title">MONITORING</strong>
+          <span id="verdict-reason">Waiting for a forward collision warning. Connect the defender or turn on Demo.</span>
+        </div>
+        <dl class="verdict-meta">
+          <div><dt>Trial</dt><dd id="verdict-trial">—</dd></div>
+          <div><dt>Scenario</dt><dd id="verdict-scenario">—</dd></div>
+          <div><dt>Mode</dt><dd id="verdict-mode">—</dd></div>
+          <div><dt>Latency</dt><dd id="verdict-latency">—</dd></div>
+        </dl>
+      </div>
+
+      <div class="hud-grid">
+        <aside class="panel checks-panel" aria-labelledby="checks-h">
+          <h2 class="panel-label" id="checks-h">Verification chain</h2>
+          <ol id="check-list" class="check-list"></ol>
+          <p class="panel-foot" id="check-foot">Each received warning passes through these checks in order. The mode decides which ones run.</p>
+        </aside>
+
+        <div class="radar-wrap panel">
+          <div class="radar-head">
+            <span class="panel-label">Forward zone · top-down</span>
+            <span class="legend-inline">
+              <span><i class="key key-measured"></i>Measured</span>
+              <span><i class="key key-claim"></i>Claimed</span>
+              <span><i class="key key-thr"></i>Threshold</span>
+            </span>
+          </div>
+          <div id="radar" class="radar"></div>
+        </div>
+
+        <aside class="panel gauges" aria-label="Live sensor readings">
+          <div class="gauge big"><span>Distance</span><strong id="g-distance">—</strong><small id="g-distance-sub">HC-SR04 · cm</small></div>
+          <div class="gauge"><span>Closing speed</span><strong id="g-speed">—</strong><small>cm/s · negative = closing</small></div>
+          <div class="gauge"><span>Time to collision</span><strong id="g-ttc">—</strong><small>seconds</small></div>
+          <div class="gauge"><span>IMU</span><strong id="g-imu">—</strong><small id="g-imu-sub">MPU-6050 · g</small></div>
+          <div class="gauge"><span>Filter mode</span><strong id="g-mode">—</strong><small id="g-mode-sub">threshold —</small></div>
+        </aside>
+      </div>
+
+      <div class="live-bottom">
+        <section class="panel" aria-labelledby="dist-h">
+          <div class="panel-head"><h2 class="panel-label" id="dist-h">Measured distance · last 60 s</h2><span class="legend-inline"><span><i class="key key-event accept"></i>Accepted</span><span><i class="key key-event reject"></i>Rejected</span></span></div>
+          <div id="dist-chart"></div>
+        </section>
+        <section class="panel feed-panel" aria-labelledby="feed-h">
+          <div class="panel-head"><h2 class="panel-label" id="feed-h">Recent warnings</h2><span id="feed-count" class="muted small">0</span></div>
+          <ol id="feed" class="feed"></ol>
+        </section>
+      </div>
+    </section>
+
+    <!-- ================= EXPERIMENT ================= -->
+    <section id="view-experiment" class="view" role="tabpanel" aria-labelledby="tab-experiment" hidden>
+      <div class="toolbar">
+        <label class="field inline"><span>Session</span><select id="session-select"></select></label>
+        <button class="btn ghost" id="session-rename" type="button">Rename</button>
+        <button class="btn ghost" id="session-new" type="button">New session</button>
+        <div class="spacer"></div>
+        <label class="field inline"><span>Target per cell</span><input id="target-input" type="number" min="1" max="500" value="20"></label>
+        <button class="btn record" id="record-btn" type="button" aria-pressed="false"><i></i><span>Start recording</span></button>
+      </div>
+
+      <div class="exp-grid">
+        <section class="panel" aria-labelledby="scen-h">
+          <div class="panel-head"><h2 class="panel-label" id="scen-h">Scenarios</h2><span class="muted small" id="scen-mode-note"></span></div>
+          <div id="scenario-grid" class="scenario-grid" role="radiogroup" aria-label="Scenario"></div>
+        </section>
+
+        <section class="panel run-panel" aria-labelledby="run-h">
+          <h2 class="panel-label" id="run-h">Run</h2>
+          <div id="run-detail"></div>
+          <div class="run-actions">
+            <button class="btn primary" id="send-once" type="button">Send once</button>
+            <label class="field inline"><span>Auto-run</span><input id="auto-n" type="number" min="1" max="200" value="10"></label>
+            <button class="btn" id="auto-run" type="button">Start auto-run</button>
+          </div>
+          <p class="hint" id="run-hint"></p>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="prog-h">
+        <div class="panel-head"><h2 class="panel-label" id="prog-h">Progress · trials per scenario and mode (this session)</h2><span class="muted small" id="prog-total"></span></div>
+        <div class="table-wrap"><table class="data-table" id="progress-table"></table></div>
+      </section>
+
+      <section class="panel" aria-labelledby="trials-h">
+        <div class="panel-head"><h2 class="panel-label" id="trials-h">Trials · this session</h2><span class="muted small" id="trials-count"></span></div>
+        <div class="table-wrap tall"><table class="data-table" id="trials-table"></table></div>
+      </section>
+    </section>
+
+    <!-- ================= RESULTS ================= -->
+    <section id="view-results" class="view" role="tabpanel" aria-labelledby="tab-results" hidden>
+      <div class="toolbar">
+        <label class="field inline"><span>Session</span><select id="res-session"></select></label>
+        <label class="field inline"><span>Data</span>
+          <select id="res-source">
+            <option value="hardware">Hardware only</option>
+            <option value="demo">Simulated only</option>
+            <option value="all">All</option>
+          </select>
+        </label>
+        <div class="segmented" id="res-mode" role="radiogroup" aria-label="Filter mode"></div>
+        <div class="spacer"></div>
+        <span id="res-sim-tag" class="tag sim" hidden>Includes simulated trials</span>
+      </div>
+
+      <div id="h1-banner" class="h1-banner"></div>
+
+      <div class="kpi-row" id="kpis"></div>
+
+      <div class="two-col">
+        <section class="panel" aria-labelledby="cm-h">
+          <div class="panel-head"><h2 class="panel-label" id="cm-h">Confusion matrix</h2><span class="muted small" id="cm-mode"></span></div>
+          <div id="confusion"></div>
+        </section>
+        <section class="panel" aria-labelledby="cmp-h">
+          <div class="panel-head"><h2 class="panel-label" id="cmp-h">Mode comparison</h2>
+            <span class="legend-inline"><span><i class="key key-s1"></i>Correct accept (TAR)</span><span><i class="key key-s2"></i>Correct reject (TRR)</span></span>
+          </div>
+          <div id="mode-chart"></div>
+          <p class="panel-foot">Whiskers show 95 % Wilson confidence intervals. The dashed line is the H1 target (90 %).</p>
+          <div class="table-wrap compact"><table class="data-table" id="mode-table"></table></div>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="sc-h">
+        <div class="panel-head"><h2 class="panel-label" id="sc-h">Per-scenario accuracy</h2><span class="muted small">% decided correctly · (correct / trials)</span></div>
+        <div class="table-wrap"><table class="data-table" id="scenario-table"></table></div>
+      </section>
+
+      <div class="two-col">
+        <section class="panel" aria-labelledby="lat-h">
+          <div class="panel-head"><h2 class="panel-label" id="lat-h">Decision latency</h2><span class="muted small" id="lat-sub"></span></div>
+          <div id="lat-chart"></div>
+          <dl class="stat-strip" id="lat-stats"></dl>
+        </section>
+        <section class="panel" aria-labelledby="thr-h">
+          <div class="panel-head"><h2 class="panel-label" id="thr-h">Threshold sensitivity</h2>
+            <span class="legend-inline"><span><i class="key key-line key-s1"></i>TAR</span><span><i class="key key-line key-s2"></i>TRR</span></span>
+          </div>
+          <div id="thr-chart"></div>
+          <p class="panel-foot">Run the same scenarios at several thresholds (Device → Threshold) to fill this chart.</p>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="exp-h">
+        <h2 class="panel-label" id="exp-h">Export &amp; import</h2>
+        <div class="export-row">
+          <button class="btn" id="export-csv" type="button">Download trials (CSV)</button>
+          <button class="btn" id="export-json" type="button">Download session (JSON)</button>
+          <button class="btn" id="copy-md" type="button">Copy results table (Markdown)</button>
+          <button class="btn" id="copy-latex" type="button">Copy results table (LaTeX)</button>
+          <label class="btn ghost file-btn">Import JSON / CSV<input type="file" id="import-file" accept=".json,.csv" hidden></label>
+        </div>
+      </section>
+    </section>
+
+    <!-- ================= DEVICE ================= -->
+    <section id="view-device" class="view" role="tabpanel" aria-labelledby="tab-device" hidden>
+      <div class="device-grid">
+        <section class="panel device-card" aria-labelledby="dev-def-h">
+          <div class="panel-head"><h2 class="panel-label" id="dev-def-h">Defender · ESP32</h2><span class="status" id="def-status">Offline</span></div>
+          <div class="conn-row">
+            <button class="btn primary" id="def-serial" type="button">Connect USB serial</button>
+            <span class="muted small">or</span>
+            <input id="def-ip" type="text" inputmode="decimal" placeholder="192.168.1.112" aria-label="ESP32 IP address">
+            <button class="btn" id="def-ws" type="button">Connect Wi-Fi</button>
+            <button class="btn ghost" id="def-disconnect" type="button">Disconnect</button>
+          </div>
+          <dl class="kv" id="def-info"></dl>
+        </section>
+
+        <section class="panel device-card" aria-labelledby="dev-snd-h">
+          <div class="panel-head"><h2 class="panel-label" id="dev-snd-h">Sender · ESP8266</h2><span class="status" id="snd-status">Offline</span></div>
+          <div class="conn-row">
+            <button class="btn primary" id="snd-serial" type="button">Connect USB serial</button>
+            <button class="btn ghost" id="snd-disconnect" type="button">Disconnect</button>
+          </div>
+          <p class="hint">Optional. With the sender connected, the Experiment tab can trigger each scenario and labels trials automatically. Without it, press the button on the ESP8266.</p>
+          <dl class="kv" id="snd-info"></dl>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="cfg-h">
+        <div class="panel-head"><h2 class="panel-label" id="cfg-h">Filter configuration</h2><span class="muted small" id="cfg-note"></span></div>
+        <div class="cfg-grid">
+          <div class="field"><span>Mode</span><div class="segmented" id="cfg-mode" role="radiogroup" aria-label="Filter mode"></div></div>
+          <label class="field"><span>Proximity threshold <b id="thr-val">100 cm</b></span><input type="range" id="cfg-thr" min="20" max="200" step="5" value="100"></label>
+          <label class="field"><span>Claim tolerance <b id="tol-val">25 cm</b></span><input type="range" id="cfg-tol" min="5" max="80" step="5" value="25"></label>
+          <button class="btn primary" id="cfg-apply" type="button">Apply to defender</button>
+        </div>
+        <div id="mode-explainer" class="mode-explainer"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="con-h">
+        <div class="panel-head">
+          <h2 class="panel-label" id="con-h">Console</h2>
+          <div class="console-tools">
+            <select id="con-filter" aria-label="Console source"><option value="all">All</option><option value="defender">Defender</option><option value="sender">Sender</option></select>
+            <label class="check-inline"><input type="checkbox" id="con-autoscroll" checked> Auto-scroll</label>
+            <button class="btn ghost small" id="con-clear" type="button">Clear</button>
+          </div>
+        </div>
+        <pre id="console" class="console" tabindex="0" aria-label="Device console output"></pre>
+        <form id="cmd-form" class="cmd-form">
+          <select id="cmd-node" aria-label="Send to"><option value="defender">Defender</option><option value="sender">Sender</option></select>
+          <input id="cmd-input" type="text" placeholder="Command, e.g. MODE FUSED · THR 80 · SEND GENUINE" autocomplete="off" aria-label="Command">
+          <button class="btn" type="submit">Send</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="data-h">
+        <h2 class="panel-label" id="data-h">Stored data</h2>
+        <p class="muted" id="storage-info"></p>
+        <div class="export-row">
+          <button class="btn danger" id="delete-session" type="button">Delete current session</button>
+          <button class="btn danger ghost" id="delete-demo" type="button">Delete all simulated trials</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="footer">Monitoring and evaluation interface. All accept/reject decisions and the LED/buzzer outputs stay on the ESP32 defender.</footer>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

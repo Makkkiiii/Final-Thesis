@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Automotive perception display for the FCW warning validation prototype.">
+  <title>FCW Defender | Perception Display</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/scene.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="dashboard">
+    <header class="header"> 
+      <a class="brand" href="./dashboard.html">
+        <img src="assets/logo.svg" alt="" width="34" height="34">
+        <span><strong>FCW Defender</strong><small>Perception display</small></span>
+      </a>
+      <div class="header-actions">
+        <span id="demoTag" class="demo-tag" hidden>DEMO ACTIVE</span>
+        <span id="connectionBadge" class="status-badge disconnected"><i></i>Disconnected</span>
+        <input id="esp32Ip" type="text" placeholder="ESP32 IP e.g. 192.168.1.112" style="width:180px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:inherit">
+        <button id="connectWsButton" class="button primary" type="button">Connect WebSocket</button>
+        <button id="disconnectWsButton" class="button subtle" type="button" disabled>Disconnect WS</button>
+        <button id="connectButton" class="button primary" type="button">Connect serial</button>
+        <button id="disconnectButton" class="button subtle" type="button" disabled>Disconnect</button>
+        <label class="demo-toggle"><input id="demoToggle" type="checkbox"><span class="toggle-track"></span><span>Demo</span></label>
+        <button id="themeButton" class="theme-button" type="button" aria-label="Switch to dark mode">◐</button>
+      </div>
+    </header>
+    <div id="notice" class="notice" role="alert"></div>
+
+    <main>
+      <section id="scenePanel" class="scene-panel state-idle" aria-label="Driving scene perception view">
+        <div class="scene-toolbar">
+          <div><span class="scene-label">Forward collision warning</span><strong id="sceneStatus">MONITORING</strong></div>
+          <div class="scene-meta"><span id="scenePacket">No packet</span><span id="sceneTrial">TRIAL —</span></div>
+        </div>
+        <div class="scene">
+          <div class="sky"></div>
+          <div class="horizon"></div>
+          <div class="road">
+            <div class="lane-line lane-left"></div>
+            <div class="lane-line lane-right"></div>
+            <div class="road-shadow"></div>
+            <div id="riskZone" class="risk-zone"></div>
+            <div id="distanceGuide" class="distance-guide"><span id="sceneDistance">—</span></div>
+            <div id="obstacleCar" class="vehicle obstacle" aria-label="Detected vehicle">
+              <div class="vehicle-roof"></div><div class="vehicle-window"></div><div class="vehicle-light left"></div><div class="vehicle-light right"></div><div class="vehicle-wheel one"></div><div class="vehicle-wheel two"></div>
+            </div>
+            <div class="road-mark mark-one"></div><div class="road-mark mark-two"></div><div class="road-mark mark-three"></div>
+            <div id="defenderCar" class="vehicle defender" aria-label="Defender vehicle">
+              <div class="vehicle-roof"></div><div class="vehicle-window"></div><div class="vehicle-light left"></div><div class="vehicle-light right"></div><div class="vehicle-wheel one"></div><div class="vehicle-wheel two"></div>
+            </div>
+          </div>
+          <div class="scene-overlay">
+            <div class="scene-message"><span id="sceneMessage">Connect serial or enable Demo</span><small id="sceneReason">The vehicle is monitoring an empty road.</small></div>
+            <div id="sceneDecision" class="scene-decision idle"><span id="sceneIcon">•</span><strong id="sceneDecisionText">MONITORING</strong></div>
+          </div>
+          <div class="demo-scene-label" id="sceneDemoLabel" hidden>SIMULATED TELEMETRY</div>
+        </div>
+      </section>
+
+      <section class="telemetry-dock" aria-label="Live telemetry">
+        <div class="telemetry-item"><span>Message</span><strong id="lastMessage">—</strong><small id="lastMessageDetail">Waiting for data</small></div>
+        <div class="telemetry-item"><span>Distance</span><strong id="currentDistance">—</strong><small>HC-SR04 / cm</small></div>
+        <div class="telemetry-item"><span>Decision</span><strong id="currentDecision">IDLE</strong><small id="decisionDetail">No warning evaluated</small></div>
+        <div class="telemetry-item"><span>Latency</span><strong id="currentLatency">—</strong><small>milliseconds</small></div>
+        <div class="telemetry-item"><span>IMU context</span><strong id="currentImu">—</strong><small>MPU-6050 / supporting</small></div>
+        <div class="telemetry-item"><span>Trial</span><strong id="currentTrial">—</strong><small id="currentTime">No update</small></div>
+      </section>
+
+      <section class="details-sheet" aria-labelledby="detailsTitle">
+        <div class="sheet-handle"></div>
+        <div class="sheet-heading"><div><span class="eyebrow">Session details</span><h2 id="detailsTitle">Validation history</h2></div><div class="sheet-actions"><button id="exportButton" class="button subtle" type="button">Export CSV</button><button id="clearButton" class="button danger" type="button">Clear</button></div></div>
+        <div class="sheet-grid">
+          <div class="activity-column">
+            <div class="activity-heading"><h3>Recent warnings</h3><span id="recordCount">0 records</span></div>
+            <div id="timelineRows" class="activity-list"><div class="empty-activity"><span>—</span><strong>No warnings received</strong><small>Connect the defender or enable Demo to begin.</small></div></div>
+          </div>
+          <aside class="session-inspector">
+            <div class="inspector-title"><span class="eyebrow">Defender status</span><strong id="sessionState">MONITORING</strong><small id="sessionDetail">Awaiting telemetry</small></div>
+            <dl class="status-list">
+              <div><dt>Parser</dt><dd id="parserStatus">Waiting</dd></div>
+              <div><dt>Packet quality</dt><dd id="packetQuality">—</dd></div>
+              <div><dt>Serial</dt><dd id="serialMode">Disconnected</dd></div>
+              <div><dt>Malformed lines</dt><dd id="malformedLines">0</dd></div>
+              <div><dt>Last trial</dt><dd id="diagnosticTrial">—</dd></div>
+            </dl>
+            <div class="raw-packet"><span>Latest raw packet</span><code id="rawPreview">No packet received</code></div>
+            <div class="timing-summary"><div><span>Average latency</span><strong id="averageLatency">—</strong></div><div><span>Min / max</span><strong id="latencyRange">—</strong></div></div>
+          </aside>
+        </div>
+        <details class="audit-details">
+          <summary>Open raw audit table</summary>
+          <div class="table-wrap"><table><thead><tr><th>Trial</th><th>Time</th><th>Message</th><th>Distance</th><th>IMU</th><th>Decision</th><th>Latency</th><th>Packet</th></tr></thead><tbody id="eventRows"><tr class="empty-row"><td colspan="8">No records.</td></tr></tbody></table></div>
+        </details>
+        <div id="insights" class="insights">
+          <div class="insights-heading"><div><span class="eyebrow">Captured data</span><h3>Session patterns</h3><p id="insightsEmpty">No telemetry captured yet. Enable Demo mode or connect the defender to begin building session trends.</p></div></div>
+          <div id="chartGrid" class="chart-grid" hidden><article><h4>Accept / reject</h4><div class="chart-wrap donut"><canvas id="decisionChart"></canvas></div></article><article><h4>Latency trend</h4><div class="chart-wrap"><canvas id="latencyChart"></canvas></div></article><article><h4>Distance trend</h4><div class="chart-wrap"><canvas id="distanceChart"></canvas></div></article></div>
+        </div>
+      </section>
+    </main>
+    <footer>Monitoring interface only · decision logic and actuator outputs remain on the defender ESP32.</footer>
+  </div>
+</body>
+</html>

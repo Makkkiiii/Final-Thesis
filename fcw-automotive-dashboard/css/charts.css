@@ -1,0 +1,35 @@
+.chart { position: relative; width: 100%; }
+.chart svg { overflow: visible; }
+.chart .grid { stroke: var(--grid); stroke-width: 1; }
+.chart .axis { stroke: var(--axis); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font: 11px var(--font); font-variant-numeric: tabular-nums; }
+.chart .tick.unit { fill: var(--faint); }
+.chart .tick.cat { fill: var(--text); font-weight: 600; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { opacity: .1; }
+.chart .end-dot { stroke: var(--panel); stroke-width: 2; }
+.chart .ref { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.chart .ref-label { fill: var(--warn-ink); font: 700 10.5px var(--font); letter-spacing: .04em; }
+.chart .crosshair { stroke: var(--muted); stroke-width: 1; }
+.chart .event-line { stroke-width: 1; opacity: .35; }
+.chart .event-line.accept { stroke: var(--accept); }
+.chart .event-line.reject { stroke: var(--reject); }
+.chart .event-dot { stroke: var(--panel); stroke-width: 2; }
+.chart .event-dot.accept { fill: var(--accept); }
+.chart .event-dot.reject { fill: var(--reject); }
+.chart .bar { transition: opacity .15s; }
+.chart .bar.hover, .chart .bar:focus { opacity: .8; outline: none; }
+.chart .whisker { stroke: var(--text); stroke-width: 1.25; opacity: .7; }
+.chart .bar-label { fill: var(--text); font: 600 11px var(--font); }
+.chart .chart-empty { fill: var(--faint); font: 13px var(--font); }
+
+.chart-tip {
+  position: absolute; pointer-events: none; z-index: 5;
+  background: var(--panel-3); border: 1px solid var(--line-strong); border-radius: 9px;
+  padding: 8px 10px; font-size: 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, .3); min-width: 120px;
+}
+.chart-tip .tip-title { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+.chart-tip .tip-row { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.chart-tip .tip-row i { width: 12px; height: 2px; border-radius: 1px; flex: none; }
+.chart-tip .tip-row strong { font-variant-numeric: tabular-nums; }
+.chart-tip .tip-row span { color: var(--muted); }

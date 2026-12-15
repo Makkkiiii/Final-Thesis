@@ -1,0 +1,76 @@
+/* Design tokens. Dark is the default HUD theme; light is for thesis screenshots and print. */
+:root {
+  color-scheme: dark;
+  --bg: #04070b;
+  --bg-glow: radial-gradient(1200px 600px at 50% -10%, rgba(40, 150, 210, .13), transparent 60%);
+  --panel: #0a1016;
+  --panel-2: #0e161e;
+  --panel-3: #131d27;
+  --line: #18232e;
+  --line-strong: #263544;
+  --text: #e7eef5;
+  --muted: #8b99a8;
+  --faint: #5c6a79;
+  --hud: #39c6f4;
+  --hud-soft: rgba(57, 198, 244, .12);
+  --hud-line: rgba(57, 198, 244, .35);
+
+  /* status (fixed, never used for chart series) */
+  --accept: #dc3c3d;            /* critical: real hazard, warning shown */
+  --accept-soft: rgba(220, 60, 61, .16);
+  --accept-ink: #ff8a8a;
+  --reject: #0aac23;            /* good: implausible warning filtered */
+  --reject-soft: rgba(10, 172, 35, .15);
+  --reject-ink: #5fd873;
+  --warn: #fbb315;
+  --warn-soft: rgba(251, 179, 21, .14);
+  --warn-ink: #fbc54a;
+
+  /* chart series: validated categorical slots 1–3 (dark steps) */
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --grid: #16202a;
+  --axis: #34414e;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow: 0 0 0 1px var(--line), 0 18px 40px rgba(0, 0, 0, .35);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #edf1f5;
+  --bg-glow: none;
+  --panel: #ffffff;
+  --panel-2: #f6f8fa;
+  --panel-3: #eef2f6;
+  --line: #dfe5eb;
+  --line-strong: #c9d2db;
+  --text: #0f1720;
+  --muted: #566270;
+  --faint: #8592a0;
+  --hud: #0a78a8;
+  --hud-soft: rgba(10, 120, 168, .08);
+  --hud-line: rgba(10, 120, 168, .35);
+
+  --accept: #dc3c3d;
+  --accept-soft: rgba(220, 60, 61, .1);
+  --accept-ink: #b3262a;
+  --reject: #0aac23;
+  --reject-soft: rgba(10, 172, 35, .1);
+  --reject-ink: #067a18;
+  --warn: #fbb315;
+  --warn-soft: rgba(251, 179, 21, .16);
+  --warn-ink: #8a5d00;
+
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --grid: #e9edf1;
+  --axis: #c2c9d0;
+
+  --shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(20, 35, 50, .07);
+}
