@@ -533,7 +533,9 @@ export async function createSensorView3D(host, statusEl, beforeMount) {
       s.shown = null;
     };
     const acquire = d => {
-      // a car that moved into our lane ahead becomes the measured one
+      // a car that moved into our lane ahead becomes the measured one; one already out of sight up
+      // the road just leaves, so the measured car does not spend seconds driving back into view
+      for (const a of amb) if (a.on && a.lane === 0 && a.z > FAR) { a.on = false; a.sigAt = 0; }
       const ahead = amb.filter(a => a.on && a.lane === 0 && a.z > 0).sort((p, q) => p.z - q.z)[0];
       if (ahead) {
         setPaint(obj, ahead.v.paint);

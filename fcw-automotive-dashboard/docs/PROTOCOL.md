@@ -1,4 +1,4 @@
-# FCW Defender — Telemetry & Control Protocol (v2)
+# EchoWatch — Telemetry & Control Protocol (v2)
 
 This is the contract between the two ESP boards and the dashboard.
 The dashboard is built against it; the firmware upgrade implements it.

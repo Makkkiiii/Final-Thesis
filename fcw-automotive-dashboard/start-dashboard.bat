@@ -5,5 +5,5 @@ cd /d "%~dp0"
 set PORT=8000
 where py >nul 2>nul && (set PY=py) || (set PY=python)
 start "" "http://localhost:%PORT%/dashboard.html"
-echo Serving FCW dashboard on http://localhost:%PORT%/dashboard.html  (close this window to stop)
+echo Serving the EchoWatch dashboard on http://localhost:%PORT%/dashboard.html  (close this window to stop)
 %PY% -m http.server %PORT% --bind 127.0.0.1
