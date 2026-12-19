@@ -13,22 +13,12 @@ const EGO = { w: 60, l: 96, body: 16, h: 29 };
 const PING_MS = 420, PULSE_MS = 900;
 
 const PALETTE = {
-  light: {
     bgTop: "#e7e6e2", bgBottom: "#f6f5f2", road: "#d9d8d3", roadFar: "#e6e5e1", shoulder: "#ecebe7",
     line: "#ffffff", lineSoft: "rgba(255,255,255,.75)", text: "#77766f", textStrong: "#202020",
     carTop: "#fdfdfc", carRear: "#e9e9e6", carLow: "#cfcfcb", glass: "#2b2e33", glassHi: "#4a5058",
     egoTop: "#3a3a39", egoRear: "#2a2a29", egoLow: "#1c1c1b", egoGlass: "#121314",
     shadow: "rgba(30,30,25,.28)", tyre: "#1d1d1d", beam: "32,32,32",
     chipBg: "rgba(255,255,255,.94)", chipText: "#202020", chipSub: "#7d7d7d",
-  },
-  dark: {
-    bgTop: "#121212", bgBottom: "#1b1b1a", road: "#262625", roadFar: "#1f1f1e", shoulder: "#191918",
-    line: "#5a5a57", lineSoft: "rgba(140,140,135,.55)", text: "#8a8984", textStrong: "#ecece8",
-    carTop: "#e9e9e5", carRear: "#c9c9c4", carLow: "#9d9d98", glass: "#1a1c1f", glassHi: "#3a3f46",
-    egoTop: "#d9d8d3", egoRear: "#bdbcb7", egoLow: "#8d8c88", egoGlass: "#16181a",
-    shadow: "rgba(0,0,0,.5)", tyre: "#0c0c0c", beam: "236,236,232",
-    chipBg: "rgba(36,36,35,.94)", chipText: "#ecece8", chipSub: "#9a9994",
-  }
 };
 
 import { DistanceTracker } from "./sensor-track.js";
@@ -55,18 +45,13 @@ export function createSensorView(host, statusEl) {
     claim: null,                    // { d, accepted, at }
     pulses: [], lastPing: 0,
     echoFlash: 0, decisionFlash: null,
-    pal: PALETTE.light, accent: "#ff682c", green: "#1d8048",
+    pal: PALETTE, accent: "#ff682c", green: "#1d8048",
     liveState: "",
   };
 
-  function readTheme() {
-    s.pal = document.documentElement.dataset.theme === "dark" ? PALETTE.dark : PALETTE.light;
-    s.accent = cssVar("--ember") || "#ff682c";
-    s.green = cssVar("--green") || "#1d8048";
-  }
-  readTheme();
-  const mo = new MutationObserver(readTheme);
-  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  // the page's accent colours, read once (the dashboard has a single theme)
+  s.accent = cssVar("--ember") || "#ff682c";
+  s.green = cssVar("--green") || "#1d8048";
 
   const CAM = { z: -620, y: 400, sin: Math.sin(31 * Math.PI / 180), cos: Math.cos(31 * Math.PI / 180) };
   function resize() {
@@ -415,7 +400,7 @@ export function createSensorView(host, statusEl) {
       s.claim = t.claim_cm !== null && t.claim_cm !== undefined ? { d: Number(t.claim_cm), accepted, at: performance.now() } : null;
       if (!quiet) s.decisionFlash = { at: performance.now(), color: accepted ? s.accent : s.green };
     },
-    destroy() { running = false; cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); }
+    destroy() { running = false; cancelAnimationFrame(raf); ro.disconnect(); }
   };
 }
 

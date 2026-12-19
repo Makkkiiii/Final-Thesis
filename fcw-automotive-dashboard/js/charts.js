@@ -1,6 +1,6 @@
 // Small dependency-free SVG chart kit (works offline).
 // Line (with crosshair), grouped columns (with CI whiskers + target line), histogram.
-// Colours come from CSS custom properties so light/dark themes swap automatically.
+// Colours come from CSS custom properties, so the charts follow the page palette.
 
 const NS = "http://www.w3.org/2000/svg";
 function el(tag, attrs = {}, parent) {

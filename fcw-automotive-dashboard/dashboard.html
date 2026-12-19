@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,8 +14,6 @@
   <link rel="stylesheet" href="css/views.css">
   <link rel="stylesheet" href="css/charts.css">
   <script>
-    // apply the saved theme before first paint
-    try { const t = localStorage.getItem("fcw-theme-v3"); if (t) document.documentElement.dataset.theme = t; } catch {}
     if (location.protocol === "file:") {
       document.addEventListener("DOMContentLoaded", () => {
         const b = document.getElementById("sim-banner");
@@ -24,6 +22,7 @@
       });
     }
   </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -60,7 +59,6 @@
           <span class="toggle-box" aria-hidden="true"></span>
           <span>Demo</span>
         </label>
-        <button class="text-btn" id="theme-btn" type="button">Dark</button>
       </div>
     </div>
   </header>

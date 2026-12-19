@@ -61,27 +61,3 @@
 
   --ease: cubic-bezier(.2, .7, .2, 1);
 }
-
-[data-theme="dark"] {
-  color-scheme: dark;
-  --canvas: #131313;
-  --ash: #1e1e1d;
-  --fog: #191918;
-  --ivory: #29251e;
-  --line: rgba(236, 236, 232, .10);
-  --line-strong: rgba(236, 236, 232, .24);
-
-  --graphite: #ecece8;
-  --steel: #b8b7b2;
-  --slate: #878680;
-
-  --ember: #ff7a45;
-  --ember-ink: #ff8f61;
-  --ember-wash: #3a2016;
-  --brass: #c7a660;
-  --brass-wash: #2e2818;
-  --green: #4cc47f;
-  --green-wash: #15301f;
-  --s1: #338ced;
-  --s2: #e76624;
-}

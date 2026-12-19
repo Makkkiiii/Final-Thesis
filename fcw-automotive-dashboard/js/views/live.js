@@ -1,13 +1,13 @@
 import { store, on } from "../store.js";
 import { CHECKS, MODES } from "../protocol.js";
-import { createSensorView } from "../sensor-view.js";
+import { createSensorStage } from "../sensor-stage.js";
 import { lineChart } from "../charts.js";
 import { $, h, icon, clock, f1, f0, latText, modeLabel, modeShort, scenarioLabel, decisionTag, reasonText, checkDetail, throttleFrame } from "../util.js";
 
 const WINDOW_S = 60;
 
 export function initLive() {
-  const radar = createSensorView($("#radar"), $("#sensor-live"));
+  const radar = createSensorStage($("#radar"), $("#sensor-live"));
   const chart = lineChart($("#dist-chart"), { height: 210 });
   const verdict = $("#verdict");
 

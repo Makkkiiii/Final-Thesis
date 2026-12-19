@@ -106,8 +106,6 @@ svg { display: block; }
 .toggle input:checked + .toggle-box::after { transform: translateX(12px); background: #fff; }
 .toggle input:focus-visible + .toggle-box { outline: 2px solid var(--graphite); outline-offset: 2px; }
 
-.text-btn { border: 0; background: none; padding: 4px 0; font-size: 13px; color: var(--slate); }
-.text-btn:hover { color: var(--graphite); text-decoration: underline; text-decoration-color: var(--ember); text-underline-offset: 3px; }
 
 .sim-banner {
   max-width: calc(var(--max) - 2 * var(--gut)); margin: 0 auto 4px; width: calc(100% - 2 * var(--gut));

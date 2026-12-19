@@ -31,18 +31,8 @@ tabs.forEach((t, i) => {
 });
 $$("[data-goto]").forEach(b => b.addEventListener("click", () => showView(b.dataset.goto)));
 
-// ---------- theme ----------
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem("fcw-theme-v3", theme); } catch {}
-  const btn = $("#theme-btn");
-  btn.textContent = theme === "dark" ? "Light" : "Dark";
-  btn.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#131313" : "#ffffff");
-  emit("theme", theme);
-}
-$("#theme-btn").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
-setTheme(document.documentElement.dataset.theme || "light");
+// the dashboard has one (light) theme; forget the dark choice older versions may have saved
+try { localStorage.removeItem("fcw-theme-v3"); } catch {}
 
 // ---------- demo ----------
 let sim = null;
