@@ -2,12 +2,14 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* the sensor view bleeds to the window edge; 100vw includes the scrollbar, so clip that sliver */
+body { overflow-x: clip; }
 body {
   margin: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--canvas);
+  background: var(--page);
   color: var(--graphite);
   font: 400 15px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -44,7 +46,7 @@ svg { display: block; }
 /* ---------- header ---------- */
 .masthead {
   position: sticky; top: 0; z-index: 20;
-  background: color-mix(in srgb, var(--canvas) 92%, transparent);
+  background: color-mix(in srgb, var(--page) 92%, transparent);
   backdrop-filter: blur(10px);
 }
 .masthead-inner {
@@ -53,13 +55,12 @@ svg { display: block; }
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px;
 }
 .wordmark {
-  display: grid; grid-template-columns: 24px auto; column-gap: 12px; row-gap: 3px; align-items: center;
+  display: grid; grid-template-columns: 34px auto; column-gap: 11px; row-gap: 3px; align-items: center;
   text-decoration: none; color: var(--graphite); justify-self: start;
 }
 .wordmark::before {
-  content: ""; grid-row: 1 / span 2; width: 24px; height: 24px;
-  background: var(--graphite); border-radius: 7px 0 7px 7px;
-  box-shadow: inset 0 -8px 0 var(--ember);
+  content: ""; grid-row: 1 / span 2; width: 34px; height: 34px;
+  background: url("../assets/icons/logo-mark.png") center / contain no-repeat;
 }
 .wm-name { font-size: 17px; letter-spacing: -.02em; line-height: 1; }
 .wm-sub { font-size: 12px; line-height: 1; color: var(--slate); }
@@ -74,7 +75,19 @@ svg { display: block; }
   transition: background .15s, color .15s;
 }
 .nav button:hover { color: var(--graphite); background: color-mix(in srgb, var(--canvas) 55%, transparent); }
-.nav button[aria-selected="true"] { background: var(--canvas); color: var(--graphite); }
+.nav button[aria-selected="true"] { background: var(--graphite); color: var(--canvas); }
+/* with JS: one dark pill slides behind the selected tab instead of each tab painting its own */
+.nav { position: relative; }
+.nav-pill {
+  position: absolute; top: 4px; bottom: 4px; left: 0; width: 0;
+  background: var(--graphite); border-radius: var(--r-pill); pointer-events: none;
+}
+.nav.has-pill button { position: relative; z-index: 1; transition: background .15s, color .3s var(--ease); }
+.nav.has-pill button[aria-selected="true"] { background: transparent; }
+.nav.pill-ready .nav-pill { transition: transform .38s var(--ease), width .38s var(--ease); }
+@media (prefers-reduced-motion: reduce) {
+  .nav.pill-ready .nav-pill, .nav.has-pill button { transition: none; }
+}
 
 .status-bar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; justify-self: end; }
 .link-status {

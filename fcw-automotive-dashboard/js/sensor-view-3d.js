@@ -17,16 +17,24 @@ const LANE = 62;                   // half width of the defender's lane
 const CAR_LEN = 100;               // cm, length the model is scaled to
 const PING_MS = 420, PULSE_MS = 900;
 const RIGHT = -1;                  // multiply x by this to put something on the right of the screen
-const SPEED = 170;                 // cm/s the road scrolls at while the sensor is live (the drive is illustrative)
+const SPEED = 140;                 // cm/s the road scrolls at while the sensor is live (the drive is illustrative)
+const AMB_GAP = [6000, 14000];     // ms between background cars joining the road
 const MAXV = 240;                  // cm/s the measured vehicle may close or open the gap at, on screen
 const FAR = RANGE + 130;           // where a vehicle drives in from / away to, lost in the dark
-// US two-lane road, seen from the defender's lane (x from -LANE to +LANE):
-const ROAD_L = LANE * 3;           // left edge of the oncoming lane
-const SHOULDER = LANE + 40;        // right edge of the paved shoulder
-const DASH = 22, DASH_GAP = 66;    // yellow centre dashes: 1 part line, 3 parts gap, as on US roads
+// A one-way road with three lanes: ours (x from -LANE to +LANE) and a narrower one on each side,
+// where vehicles come from when they cut in. US style: white dashes between lanes, solid white edges.
+const SIDE = 76;                   // width of each neighbouring lane
+const EDGE = LANE + SIDE;          // outer edge lines
+const SHOULDER = EDGE + 18;        // outer edge of the paved shoulders
+const SIDE_C = LANE + SIDE / 2;    // centre of a neighbouring lane
+const DASH = 22, DASH_GAP = 66;    // lane dashes: 1 part line, 3 parts gap, as on US roads
+const NEAR = 170;                  // a measured vehicle lost closer than this moves out of our lane rather than pulling away
+// other traffic is painted; only the defender keeps the model's own white steel
+const PAINTS = ["#8f1d21", "#1f3a5f", "#3b3e44", "#aeb2b8", "#2c4b3c", "#6b2737", "#c2a878", "#2f6fa8", "#55585e", "#a4471d"];
+const paint = () => PAINTS[Math.floor(Math.random() * PAINTS.length)];
 
 const PALETTE = {
-  bg: "#101211", asphalt: "#1b1c1e", white: "#e6e6e1", yellow: "#e0ad2b",
+  bg: "#101211", asphalt: "#1b1c1e", white: "#e6e6e1",
   tick: "#7d7d78", beam: "#ffffff", ink: "#f2f2ee", shadow: 0.5,
 };
 
@@ -195,6 +203,7 @@ export async function createSensorView3D(host, statusEl, beforeMount) {
   const s = {
     thr: 100, target: null, shown: null, vel: 0,
     speed: 0, travel: 0,
+    x: 0, vx: 0,                        // the measured vehicle's lateral position (it settles in our lane)
     lastSampleAt: 0, claim: null, pulses: [], lastPing: 0, echoFlash: 0,
     flash: null, liveState: "", W: 0, H: 0, running: true,
     pal: PALETTE, accent: "#ff682c", green: "#1d8048",
@@ -219,28 +228,26 @@ export async function createSensorView3D(host, statusEl, beforeMount) {
   Object.assign(sun.shadow.camera, { left: -280, right: 280, top: 420, bottom: -320, near: 50, far: 1500 });
   scene.add(hemi, sun, sun.target);
 
-  // ---------- road: a dark US two-lane road. Unlit, so the colours stay exactly as set ----------
+  // ---------- road: a dark three-lane road. Unlit, so the colours stay exactly as set ----------
   const basic = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, ...extra });
   const mats = {
-    bg: basic(PALETTE.bg), white: basic(PALETTE.white), yellow: basic(PALETTE.yellow),
+    bg: basic(PALETTE.bg), white: basic(PALETTE.white),
     tick: basic(PALETTE.tick), thr: basic(PALETTE.ink), groove: basic(0xffffff, { transparent: true, opacity: 0.07, depthWrite: false }),
   };
   const addFlat = (w, l, x, z, mat, y = 0, parent = scene) => { const m = new THREE.Mesh(flat(w, l), mat); m.position.set(x, y, z); parent.add(m); return m; };
   addFlat(8000, 8000, 0, 1500, mats.bg, -0.3);                       // verge and horizon, lost in the dark
-  const ROAD_W = ROAD_L + 18 + SHOULDER, ROAD_X = (ROAD_L + 18 - SHOULDER) / 2;
+  const ROAD_W = SHOULDER * 2, ROAD_X = 0;
   const asphalt = asphaltTexture(renderer);
   asphalt.repeat.set(ROAD_W / 300, 3000 / 300);
   addFlat(ROAD_W, 3000, ROAD_X, 1100, basic(0xffffff, { map: asphalt }));
-  addFlat(4.4, 3000, -LANE, 1100, mats.white, 0.05);                 // right edge line of our lane
-  addFlat(4.4, 3000, ROAD_L, 1100, mats.white, 0.05);                // left edge of the oncoming lane
-  addFlat(3.2, 3000, LANE + 7, 1100, mats.yellow, 0.05);             // solid yellow (oncoming side)
+  for (const x of [-EDGE, EDGE]) addFlat(4.4, 3000, x, 1100, mats.white, 0.05);   // solid white edge lines
   // moving parts repeat every SCROLL cm, so shifting this group by (travel mod SCROLL) scrolls them seamlessly
   const SCROLL = DASH + DASH_GAP;
   const scroll = new THREE.Group(); scene.add(scroll);
-  for (let z = -300; z < 2500; z += SCROLL) addFlat(3.2, DASH, LANE, z + DASH / 2, mats.yellow, 0.06, scroll);   // broken yellow (our side)
-  const GROOVE = 8;                                                  // shoulder rumble strip, one groove every 8 cm
-  const grooves = new THREE.InstancedMesh(flat(12, 2.6), mats.groove, Math.ceil(2800 / GROOVE));
-  { const m = new THREE.Matrix4(); let i = 0; for (let z = -300; z < 2500; z += GROOVE) grooves.setMatrixAt(i++, m.makeTranslation(-(LANE + 22), 0.04, z)); }
+  for (const x of [-LANE, LANE]) for (let z = -300; z < 2500; z += SCROLL) addFlat(3.6, DASH, x, z + DASH / 2, mats.white, 0.06, scroll);   // lane dashes
+  const GROOVE = 8;                                                  // shoulder rumble strips, one groove every 8 cm
+  const grooves = new THREE.InstancedMesh(flat(10, 2.6), mats.groove, 2 * Math.ceil(2800 / GROOVE));
+  { const m = new THREE.Matrix4(); let i = 0; for (const x of [-(EDGE + 10), EDGE + 10]) for (let z = -300; z < 2500; z += GROOVE) grooves.setMatrixAt(i++, m.makeTranslation(x, 0.04, z)); }
   scroll.add(grooves);
   // shadows land on a see-through layer laid over the unlit road
   const catcher = new THREE.Mesh(flat(ROAD_W + 80, 1500), new THREE.ShadowMaterial({ opacity: PALETTE.shadow }));
@@ -267,20 +274,14 @@ export async function createSensorView3D(host, statusEl, beforeMount) {
     scene.add(grp);
     return { grp, panel, kind, tx };
   }
+  // signs stand just off the right shoulder
   const signs = [
-    makeSign("speed", -(SHOULDER + 52), 220, 45),
-    makeSign("mile", -(SHOULDER + 46), 760, mile++),
-    makeSign("curve", -(SHOULDER + 54), 1280),
-    makeSign("mile", -(SHOULDER + 46), 1820, mile++),
-    makeSign("speed", -(SHOULDER + 52), 2340, 45),
+    makeSign("speed", -(SHOULDER + 14), 220, 45),
+    makeSign("mile", -(SHOULDER + 10), 760, mile++),
+    makeSign("curve", -(SHOULDER + 16), 1280),
+    makeSign("mile", -(SHOULDER + 10), 1820, mile++),
+    makeSign("speed", -(SHOULDER + 14), 2340, 45),
   ];
-  // the backs of the signs for oncoming traffic, across the road
-  for (const z of [520, 1460, 2200]) {
-    const b = makeSign("speed", ROAD_L + 34, z, 45);
-    b.panel.visible = false;
-    b.grp.rotation.y = Math.PI;
-    signs.push(b);
-  }
 
   // warning zone, threshold line and distance ticks
   const zone = new THREE.Mesh(flat(1, 1), fadeMaterial(0.08, 0.025)); zone.position.y = 0.15; scene.add(zone);
@@ -302,7 +303,10 @@ export async function createSensorView3D(host, statusEl, beforeMount) {
 
   // ---------- vehicles ----------
   const blob = blobTexture(), glow = glowTexture();
-  // a copy of the model with its own materials; byName gives the model's materials by name
+  let stopY = dims.h * 0.6;                                          // height of the model's stop-light bar
+  source.updateMatrixWorld(true);
+  source.traverse(o => { if (o.isMesh && o.material.name === "stop light") stopY = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).y; });
+  // a copy of the model with its own materials, a contact shadow and four turn-signal lamps
   function makeCar() {
     const root = source.clone(true);
     const byName = {};
@@ -315,21 +319,56 @@ export async function createSensorView3D(host, statusEl, beforeMount) {
     const car = new THREE.Group(); car.add(root);
     const contact = new THREE.Mesh(flat(dims.w * 1.25, dims.l * 1.08), new THREE.MeshBasicMaterial({ map: blob, color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }));
     contact.position.set(0, 0.2, dims.l / 2); car.add(contact);
-    return { car, root, byName, contact, all: Object.values(byName).flat() };
+    const lamp = () => new THREE.SpriteMaterial({ map: glow, color: 0xffa31a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const blink = { L: lamp(), R: lamp() };                       // facing +z, a car's left side is +x
+    for (const [key, sx] of [["L", 1], ["R", -1]]) {
+      for (const [z, y] of [[-1.5, stopY], [dims.l + 1.5, dims.h * 0.42]]) {
+        const sp = new THREE.Sprite(blink[key]); sp.scale.set(10, 10, 1); sp.position.set(sx * dims.w * 0.47, y, z); car.add(sp);
+      }
+    }
+    car.visible = false; scene.add(car);
+    return { car, root, byName, contact, blink };
   }
-  const obj = makeCar(), ego = makeCar();
-  scene.add(obj.car, ego.car);
+  function setPaint(v, color) {
+    // the model's steel finish has a white sheen and doubled specular that would wash any colour out
+    // to white; real paint is a coloured base under a glossy clear coat
+    for (const m of v.byName["body"] || []) {
+      m.color.set(color); m.metalness = 0.35; m.roughness = 0.42;
+      m.sheen = 0; m.specularIntensity = 0.5; m.specularColor?.set(0xffffff);
+      m.clearcoat = 1; m.clearcoatRoughness = 0.12;
+    }
+    v.paint = color;
+  }
+  // dir +1: signalling a move towards +x (its left); -1: towards -x (its right); 0: off. About 80 flashes a minute.
+  function signal(v, dir, now) {
+    const on = dir !== 0 && now % 750 < 420;
+    v.blink.L.opacity = on && dir > 0 ? 1 : 0;
+    v.blink.R.opacity = on && dir < 0 ? 1 : 0;
+  }
+  // place a car on the road, pointing where it is heading (road speed forward, lane change sideways)
+  function pose(v, x, z, vx, vel, phase, now, ride) {
+    v.car.position.set(x + Math.sin(now / 2300 + phase) * 1.1 * ride, Math.sin(now / 170 + phase) * 0.22 * ride, z);
+    v.car.rotation.y = clamp(Math.atan2(vx, Math.max(40, Math.max(s.speed, 120) + vel)), -0.38, 0.38);
+  }
+
+  const ego = makeCar(), obj = makeCar(), gone = makeCar();
+  ego.car.visible = true;
   ego.car.position.z = -dims.l - 1;               // front bumper on the sensor line
   const stopMats = m => m.byName["stop light"] || [];
   const bodyMats = m => m.byName["body"] || [];
   for (const m of stopMats(ego)) m.emissiveIntensity = 0.35;   // the defender's own lights stay dim
+  // the vehicle that was being measured, while it leaves
+  const lv = { on: false, z: 0, x: 0, vx: 0, vel: 0, goal: 0, mode: "ahead" };
+  // background traffic in the neighbouring lanes: it overtakes us or we overtake it. It only moves into
+  // our lane beyond the sensor's reach and while the sensor sees nothing, so the scene never shows a
+  // car inside the beam that the sensor missed.
+  const amb = [0, 1, 2].map(() => ({ v: makeCar(), on: false, z: 0, x: 0, vx: 0, vel: 0, lane: 0, goal: 0,
+    merge: false, sigAt: 0, phase: Math.random() * 6 }));
+  let nextSpawn = 0;
 
   // warning footprint under the measured vehicle and a glow behind its stop light when braking
   const footprint = new THREE.Mesh(flat(dims.w * 1.7, dims.l * 1.22), new THREE.MeshBasicMaterial({ map: blob, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
   footprint.position.set(0, 0.25, dims.l / 2); obj.car.add(footprint);
-  let stopY = dims.h * 0.6;
-  obj.root.updateMatrixWorld(true);
-  obj.root.traverse(o => { if (o.isMesh && o.material.name === "stop light") stopY = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).y; });
   const brake = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xff2a1a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   brake.scale.set(dims.w * 1.5, dims.h * 0.5, 1); brake.position.set(0, stopY, -2); obj.car.add(brake);
 
@@ -467,33 +506,124 @@ export async function createSensorView3D(host, statusEl, beforeMount) {
       }
     }
 
-    // tracked distance → drawn distance. A vehicle never pops in: it drives in from the dark beyond
-    // the range, follows the readings on a critically damped spring at a capped closing speed,
-    // and when the echo is lost it pulls away into the distance.
+    // ---------- traffic ----------
+    // Tracked distance → the measured vehicle, always in our lane, never swerving in:
+    //  - first seen: it comes out of the dark ahead and settles at the measured distance (or, if a car
+    //    from the next lane has just moved in ahead of us, that car is the one we are now measuring);
+    //  - the reading changes: the same vehicle glides to the new distance;
+    //  - echo lost: with nothing in front any more, it signals and moves out, then drops back past us
+    //    or speeds away, or simply pulls away ahead.
+    const ride = s.speed / SPEED;
+    const laneBusy = (sd, z0, z1) => amb.some(a => a.on && a.lane === sd && a.z > z0 - 160 && a.z < z1 + 160)
+      || (lv.on && Math.sign(lv.goal) === sd && lv.z > z0 - 160 && lv.z < z1 + 160);
+    const freeSide = (z0, z1) => {
+      const order = Math.random() < 0.5 ? [-1, 1] : [1, -1];
+      return order.find(sd => !laneBusy(sd, z0, z1)) || 0;
+    };
+    const release = () => {
+      if (s.shown === null) return;
+      setPaint(gone, obj.paint);
+      let mode = "ahead", goal = 0;
+      if (s.shown < NEAR && !reduced) {
+        const sd = freeSide(-dims.l - 400, s.shown + 200);
+        if (sd) { goal = sd * SIDE_C; mode = Math.random() < 0.6 ? "drop" : "speed"; }
+      }
+      Object.assign(lv, { on: true, z: s.shown, x: s.x, vx: s.vx, vel: Math.max(s.vel, 0), goal, mode,
+        dropTo: -(70 + Math.random() * 60) });
+      s.shown = null;
+    };
+    const acquire = d => {
+      // a car that moved into our lane ahead becomes the measured one
+      const ahead = amb.filter(a => a.on && a.lane === 0 && a.z > 0).sort((p, q) => p.z - q.z)[0];
+      if (ahead) {
+        setPaint(obj, ahead.v.paint);
+        Object.assign(s, { shown: ahead.z, vel: ahead.vel, x: ahead.x, vx: ahead.vx });
+        ahead.on = false;
+        return;
+      }
+      setPaint(obj, paint());
+      s.x = 0; s.vx = 0; s.shown = Math.max(FAR, d); s.vel = 0;
+    };
     if (s.target !== null) {
-      if (s.shown === null) { s.shown = Math.max(FAR, s.target); s.vel = 0; }
+      if (s.shown === null) acquire(s.target);
       const w = 6;
       s.vel = clamp(s.vel + (w * w * (s.target - s.shown) - 2 * w * s.vel) * dt, -MAXV, MAXV);
       s.shown += s.vel * dt;
-    } else if (s.shown !== null) {
-      s.vel = Math.min(MAXV * 1.2, Math.max(s.vel, 0) + 260 * dt);
-      s.shown += s.vel * dt;
-      if (s.shown > FAR) { s.shown = null; s.vel = 0; }
+      const wx = 3.6;
+      s.vx += (wx * wx * (0 - s.x) - 2 * wx * s.vx) * dt;
+      s.x += s.vx * dt;
+    } else release();
+
+    if (lv.on) {
+      const wx = 3.6;
+      lv.vx += (wx * wx * (lv.goal - lv.x) - 2 * wx * lv.vx) * dt;
+      lv.x += lv.vx * dt;
+      const across = lv.goal === 0 || Math.abs(lv.x - lv.goal) < SIDE_C * 0.35;
+      if (lv.mode === "drop") lv.vel += ((across ? lv.dropTo : 0) - lv.vel) * (1 - Math.exp(-dt * 1.4));   // we overtake it
+      else lv.vel = across ? Math.min(MAXV * 1.2, lv.vel + 260 * dt) : lv.vel * Math.exp(-dt * 3);         // it speeds away
+      lv.z += lv.vel * dt;
+      if (lv.z > FAR || lv.z < -dims.l - 420) lv.on = false;
     }
+
+    // background traffic: one car per neighbouring lane at most, spawned out of sight, every few seconds
+    if (!reduced && live && s.speed > SPEED * 0.5 && now > nextSpawn) {
+      nextSpawn = now + AMB_GAP[0] + Math.random() * (AMB_GAP[1] - AMB_GAP[0]);
+      const a = amb.find(c => !c.on);
+      const overtaker = Math.random() < 0.6;
+      const z = overtaker ? -dims.l - 360 : FAR + 40;
+      const sd = a && [-1, 1].sort(() => Math.random() - 0.5).find(k => !amb.some(c => c.on && c.lane === k) && !laneBusy(k, z - 100, z + 100));
+      if (a && sd) {
+        setPaint(a.v, paint());
+        Object.assign(a, { on: true, z, x: sd * SIDE_C, vx: 0, lane: sd, goal: sd * SIDE_C, sigAt: 0,
+          vel: overtaker ? 45 + Math.random() * 40 : -(30 + Math.random() * 40),
+          merge: overtaker && Math.random() < 0.5 });
+      }
+    }
+    // An overtaker may move into our lane, but only once it is past the sensor's reach and only while
+    // the sensor sees nothing in front: it signals first, then changes lanes and pulls away.
+    const quiet = s.target === null && s.shown === null && !lv.on;
+    for (const a of amb) {
+      if (!a.on) continue;
+      // signal from just short of the beam's end, so the car is fully across only beyond the sensor's reach
+      if (a.merge && !a.sigAt && a.lane !== 0 && quiet && a.z > RANGE - 70 && !amb.some(c => c.on && c !== a && (c.lane === 0 || c.sigAt))) a.sigAt = now;
+      if (a.sigAt && a.lane !== 0) {
+        if (!quiet) { a.sigAt = 0; a.merge = false; }                    // something showed up in front: stay put
+        else if (now - a.sigAt > 900) { a.lane = 0; a.goal = 0; }
+      }
+      const wx = 2.8;                                                    // an unhurried lane change
+      a.vx += (wx * wx * (a.goal - a.x) - 2 * wx * a.vx) * dt;
+      a.x += a.vx * dt;
+      if (a.lane === 0) a.vel = Math.min(a.vel + 30 * dt, 110);          // settle in and pull away
+      a.z += a.vel * dt;
+      if (a.z > FAR + (a.lane === 0 ? 220 : 60) || a.z < -dims.l - 420) { a.on = false; a.sigAt = 0; }
+    }
+
     s.echoFlash *= Math.exp(-dt * 6);
     const inside = s.target !== null && s.shown !== null && s.shown <= s.thr;
     accent.set(s.accent);
 
-    // both vehicles ride the road: a slight suspension bob and lane drift while driving
-    const ride = s.speed / SPEED;
+    // draw: everyone rides the road with a slight suspension bob and lane drift
     ego.car.position.set(Math.sin(now / 1900) * 0.9 * ride, Math.sin(now / 160) * 0.22 * ride, -dims.l - 1);
-    obj.car.visible = s.shown !== null && s.shown <= FAR;
+    obj.car.visible = s.shown !== null && s.shown <= FAR + 80;
     if (obj.car.visible) {
-      obj.car.position.set(Math.sin(now / 2300 + 1.3) * 1.1 * ride, Math.sin(now / 175 + 2) * 0.22 * ride, s.shown);
+      pose(obj, s.x, s.shown, s.vx, s.vel, 1.3, now, ride);
+      signal(obj, Math.abs(s.x) > 6 ? -Math.sign(s.x) : 0, now);       // still finishing a lane change into ours
       for (const m of bodyMats(obj)) { m.emissive.copy(accent); m.emissiveIntensity = s.echoFlash * 0.25; }
       for (const m of stopMats(obj)) m.emissiveIntensity = inside ? 1.6 : 0.45;
       footprint.material.opacity = inside ? 0.32 : 0;
       brake.material.opacity = inside ? 0.6 : 0;
+    }
+    gone.car.visible = lv.on;
+    if (lv.on) {
+      pose(gone, lv.x, lv.z, lv.vx, lv.vel, 2.1, now, ride);
+      signal(gone, Math.abs(lv.goal - lv.x) > 6 ? Math.sign(lv.goal - lv.x) : 0, now);
+      for (const m of stopMats(gone)) m.emissiveIntensity = lv.mode === "drop" && lv.vel < -20 ? 1.2 : 0.45;
+    }
+    for (const a of amb) {
+      a.v.car.visible = a.on;
+      if (!a.on) continue;
+      pose(a.v, a.x, a.z, a.vx, a.vel, a.phase, now, ride);
+      signal(a.v, a.sigAt && Math.abs(a.x) > 6 ? -Math.sign(a.x) : 0, now);
     }
 
     // warning zone and threshold colour
@@ -555,7 +685,7 @@ export async function createSensorView3D(host, statusEl, beforeMount) {
       setChip(chipMain, `${s.target.toFixed(1)} cm`, "beyond the drawn range");
       place(chipMain, x, y - 6);
     } else {
-      const [x, y] = project(0, dims.h, s.shown + dims.l * 0.55);
+      const [x, y] = project(s.x, dims.h, s.shown + dims.l * 0.55);
       setChip(chipMain, `${s.target.toFixed(1)} cm`, inside ? "inside warning zone" : "measured", inside ? s.accent : null, inside ? s.accent : s.green);
       place(chipMain, x, y - 12);
     }

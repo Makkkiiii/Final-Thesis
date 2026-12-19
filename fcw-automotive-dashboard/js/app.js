@@ -11,6 +11,21 @@ load();
 
 // ---------- tabs ----------
 const tabs = $$('[role="tab"]');
+// the dark pill behind the selected tab slides from tab to tab
+const nav = $(".nav");
+const pill = h("span", { class: "nav-pill", "aria-hidden": "true" });
+nav.prepend(pill);
+function placePill() {
+  const t = tabs.find(b => b.getAttribute("aria-selected") === "true");
+  if (!t) return;
+  pill.style.width = `${t.offsetWidth}px`;
+  pill.style.transform = `translateX(${t.offsetLeft}px)`;
+}
+placePill();
+nav.classList.add("has-pill");
+new ResizeObserver(placePill).observe(nav);   // tab widths change once the font loads
+requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.add("pill-ready")));   // no slide on first paint
+
 function showView(name, focus = false) {
   for (const t of tabs) {
     const active = t.dataset.view === name;
@@ -19,6 +34,7 @@ function showView(name, focus = false) {
     $(`#view-${t.dataset.view}`).hidden = !active;
     if (active && focus) t.focus();
   }
+  placePill();
   if (location.hash !== `#${name}`) history.replaceState(null, "", `#${name}`);
   emit("view", name);
 }

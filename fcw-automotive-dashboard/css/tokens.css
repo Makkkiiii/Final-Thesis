@@ -1,5 +1,5 @@
 /* FCW Defender: design tokens.
-   Direction: an editorial data report. White canvas, warm grey panels, graphite type at
+   Direction: an editorial data report. Cream page, warm grey panels, graphite type at
    regular weight. Colour carries meaning only: orange = hazard / warning shown,
    green = filtered / passed / connected, brass = simulated or secondary. */
 
@@ -14,7 +14,8 @@
   color-scheme: light;
 
   /* surfaces */
-  --canvas: #ffffff;      /* page */
+  --page: #fff5eb;        /* the page background only */
+  --canvas: #ffffff;      /* light surfaces: inputs, chips, selected buttons */
   --ash: #efefef;         /* panels */
   --fog: #f6f6f5;         /* nested */
   --ivory: #ebe6dd;       /* featured, warm wash */

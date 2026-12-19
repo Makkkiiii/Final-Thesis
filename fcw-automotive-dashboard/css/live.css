@@ -5,7 +5,7 @@
   margin-top: 28px;
 }
 
-/* ---------- verdict column (sits on the white canvas) ---------- */
+/* ---------- verdict column (sits on the cream canvas) ---------- */
 .verdict { display: flex; flex-direction: column; padding: 22px 12px 8px 0; min-width: 0; }
 .eyebrow-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .eyebrow-row .eyebrow:first-child { color: var(--brass); }
@@ -78,12 +78,19 @@
 .live-pill.on i { background: var(--green); box-shadow: 0 0 0 0 var(--green); animation: ping 1.6s infinite; }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 55%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
 .sensor-view { flex: 1; min-height: 440px; position: relative; }
+/* two columns: the sensor view runs on into the empty margin, to the right edge of the window */
+@media (min-width: 1101px) {
+  .sensor-panel {
+    margin-right: calc((min(100vw, var(--max)) - 100vw) / 2 - var(--gut));
+    border-radius: 18px 0 0 18px;
+  }
+}
 .sensor-view canvas { position: absolute; inset: 0; display: block; }
 /* 3D view: labels are HTML laid over the WebGL canvas, placed each frame by sensor-view-3d.js */
 .sv-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .sv-layer > * { position: absolute; left: 0; top: 0; will-change: transform; }
 /* the 3D road is dark, so its scale labels are light */
-.sv-tick { font-size: 11px; color: rgba(255, 255, 255, .55); white-space: nowrap; line-height: 1; }
+.sv-tick { font-size: 11px; color: rgba(255, 255, 255, .6); white-space: nowrap; line-height: 1; text-shadow: 0 0 4px rgba(0, 0, 0, .9), 0 0 2px rgba(0, 0, 0, .9); }
 .sv-thr { font-size: 11.5px; font-weight: 500; color: #f2f2ee; }
 .sv-thr.hot { color: var(--ember); }
 .sv-chip {
