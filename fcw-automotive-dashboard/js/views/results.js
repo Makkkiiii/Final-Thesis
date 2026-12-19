@@ -3,7 +3,7 @@ import { SCENARIOS } from "../scenarios.js";
 import { MODE_ORDER } from "../protocol.js";
 import { confusion, latencyStats, labelled, h1Verdict, groupBy, pct, H1 } from "../metrics.js";
 import { columnChart, histogram, lineChart } from "../charts.js";
-import { $, h, modeShort, modeLabel, toast, download, throttleFrame } from "../util.js";
+import { $, h, modeShort, modeLabel, toast, download, throttleFrame, decisionTag } from "../util.js";
 
 const ui = { session: "current", source: "hardware", mode: null };
 let charts;
@@ -91,7 +91,7 @@ function renderH1(sel, lab, all) {
     `p95 latency ${v.lat.p95 === null ? "—" : `${v.lat.p95.toFixed(1)} ms`} (target < ${H1.latencyMs} ms)`
   ];
   b.replaceChildren(
-    h("span", { class: `tag ${cls === "yes" ? "ok" : cls === "no" ? "bad" : "neutral"}` }, cls === "yes" ? "✓ H1 SUPPORTED" : cls === "no" ? "✗ H1 NOT MET" : "H1 · NEEDS BOTH CLASSES"),
+    h("span", { class: `tag ${cls === "yes" ? "ok" : cls === "no" ? "bad" : "neutral"}` }, cls === "yes" ? "H1 supported" : cls === "no" ? "H1 not met" : "H1 needs both classes"),
     h("div", {},
       h("div", { class: "h1-title" }, `${modeLabel(ui.mode)} mode · ${sel.length} labelled trials`),
       h("div", { class: "h1-sub" }, parts.join(" · "))));
@@ -102,7 +102,7 @@ function kpi(label, value, sub, ok) {
     h("span", {}, label),
     h("strong", {}, value),
     h("small", {}, sub),
-    ok === undefined ? null : h("span", { class: `tag ${ok === null ? "neutral" : ok ? "ok" : "bad"}` }, ok === null ? "no data" : ok ? "✓ meets target" : "✗ below target"));
+    ok === undefined ? null : h("span", { class: `tag ${ok === null ? "neutral" : ok ? "ok" : "bad"}` }, ok === null ? "No data" : ok ? "Meets target" : "Below target"));
 }
 
 function renderKpis(sel) {
@@ -126,7 +126,7 @@ function renderConfusion(sel) {
   const max = Math.max(c.TP, c.FN, c.FP, c.TN, 1);
   const cell = (n, name, good, rowTotal) => h("div", {
     class: `cell ${good ? "good" : "bad"}`,
-    style: `background: color-mix(in srgb, var(--s1) ${Math.round((n / max) * 34)}%, var(--panel-2))`
+    style: `background: color-mix(in srgb, var(--ink) ${Math.round((n / max) * 12)}%, var(--paper))`
   },
     h("strong", {}, String(n)),
     h("span", {}, name),
@@ -176,7 +176,7 @@ function renderScenarioTable(lab, modes) {
     h("tbody", {}, ...scen.map(s => h("tr", {},
       h("td", {}, s.label),
       h("td", {}, s.truth),
-      h("td", {}, s.expected),
+      h("td", {}, decisionTag(s.expected)),
       ...modes.map(m => {
         const set = lab.filter(t => t.scenario === s.id && t.mode === m);
         if (!set.length) return h("td", { class: "muted" }, "—");
@@ -195,7 +195,7 @@ function renderLatency(sel) {
   $("#lat-sub").textContent = ui.mode ? `${modeLabel(ui.mode)}${hostOnly ? " · approximate, timed on PC from serial output" : " · measured on ESP32"}` : "";
   charts.latency.update({
     values: lat.values, unit: "ms", color: "var(--s1)",
-    ref: { x: H1.latencyMs, label: "H1 LIMIT 100 ms" },
+    ref: { x: H1.latencyMs, label: "H1 limit 100 ms" },
     ariaLabel: "Histogram of decision latency"
   });
   const s = (l, v) => h("div", {}, h("dt", {}, l), h("dd", {}, v));

@@ -1,7 +1,7 @@
 import { store, on, emit, load } from "./store.js";
 import { setSimulator, disconnect } from "./transport.js";
 import { Simulator } from "./demo.js";
-import { $, $$, h, icon } from "./util.js";
+import { $, $$, h } from "./util.js";
 import { initLive } from "./views/live.js";
 import { initExperiment } from "./views/experiment.js";
 import { initResults } from "./views/results.js";
@@ -34,14 +34,15 @@ $$("[data-goto]").forEach(b => b.addEventListener("click", () => showView(b.data
 // ---------- theme ----------
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem("fcw-theme", theme); } catch {}
+  try { localStorage.setItem("fcw-theme-v3", theme); } catch {}
   const btn = $("#theme-btn");
-  btn.replaceChildren(icon(theme === "dark" ? "sun" : "moon"));
+  btn.textContent = theme === "dark" ? "Light" : "Dark";
   btn.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#131313" : "#ffffff");
   emit("theme", theme);
 }
 $("#theme-btn").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
-setTheme(document.documentElement.dataset.theme || "dark");
+setTheme(document.documentElement.dataset.theme || "light");
 
 // ---------- demo ----------
 let sim = null;
@@ -73,7 +74,7 @@ function renderPills() {
     const d = store.device[node];
     const pill = $(`#pill-${node}`);
     const state = d.via === "demo" ? "demo" : d.via === "connecting" ? "connecting" : d.connected ? "on" : "";
-    pill.className = `pill ${state}`;
+    pill.className = `link-status ${state}`;
     $("b", pill).textContent = d.via === "demo" ? "Simulated" : d.via === "connecting" ? "Connecting" : d.connected ? (d.via === "wifi" ? "Wi-Fi" : "USB") : "Offline";
   }
 }

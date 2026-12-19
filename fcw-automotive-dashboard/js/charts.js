@@ -215,7 +215,7 @@ export function columnChart(host, { height = 230 } = {}) {
         if (!val || val.v === null) return;
         const x = gx + si * (bw + gap);
         const y = Y(val.v), y0 = Y(0);
-        const r = Math.min(4, (y0 - y) / 2, bw / 2);
+        const r = Math.min(1, (y0 - y) / 2, bw / 2);
         const path = y0 - y < 0.5 ? "" :
           `M${x},${y0}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${y0}Z`;
         const bar = el("path", { d: path, fill: s.color, class: "bar", tabindex: 0 }, g);
@@ -288,7 +288,7 @@ export function histogram(host, { height = 200 } = {}) {
       if (!b.n) return;
       const x = X(b.a) + 1, bw = Math.max(1, X(b.b) - X(b.a) - 2);
       const y = Y(b.n), y0 = Y(0);
-      const r = Math.min(4, bw / 2, (y0 - y) / 2);
+      const r = Math.min(1, bw / 2, (y0 - y) / 2);
       const bar = el("path", { d: `M${x},${y0}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${y0}Z`, fill: color, class: "bar" }, g);
       const hit = el("rect", { x: X(b.a), y: m.t, width: Math.max(8, X(b.b) - X(b.a)), height: ih, fill: "transparent" }, g);
       hit.addEventListener("pointermove", ev => {

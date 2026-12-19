@@ -43,7 +43,7 @@ export const scenarioLabel = id => scenarioById(id)?.label || "Unlabelled";
 
 export function decisionTag(decision) {
   const acc = decision === "ACCEPT";
-  return h("span", { class: `tag ${acc ? "accept" : "reject"}` }, icon(acc ? "warn" : "shield"), acc ? "ACCEPT" : "REJECT");
+  return h("span", { class: `tag ${acc ? "accept" : "reject"}` }, icon(acc ? "warn" : "shield"), acc ? "Accept" : "Reject");
 }
 
 export function reasonText(t) {

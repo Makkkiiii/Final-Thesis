@@ -103,7 +103,7 @@ function renderScenarios() {
       h("strong", {}, s.label),
       h("span", { class: "sc-attack" }, s.attack),
       h("div", { class: "sc-foot" },
-        h("span", { class: `tag ${s.expected === "ACCEPT" ? "accept" : "reject"}` }, `expect ${s.expected}`),
+        h("span", { class: `tag ${s.expected === "ACCEPT" ? "accept" : "reject"}` }, `Expect ${s.expected.toLowerCase()}`),
         h("span", { class: "sc-count" }, `${n}/${target}`)),
       h("div", { class: "meter", "aria-hidden": "true" }, h("i", { style: `width:${Math.min(100, (n / target) * 100)}%` })));
   }));
@@ -182,7 +182,7 @@ function renderTrials() {
       h("td", {}, sel),
       h("td", {}, modeShort(t.mode)),
       h("td", {}, decisionTag(t.decision)),
-      h("td", {}, t.correct === null ? h("span", { class: "muted" }, "—") : h("span", { class: `tag ${t.correct ? "ok" : "bad"}` }, t.correct ? "✓ yes" : "✗ no")),
+      h("td", {}, t.correct === null ? h("span", { class: "muted" }, "—") : h("span", { class: `tag ${t.correct ? "ok" : "bad"}` }, t.correct ? "Yes" : "No")),
       h("td", { class: "num" }, t.d_cm === null ? "no echo" : `${f1(t.d_cm)} cm`),
       h("td", { class: "num" }, t.claim_cm === null ? "—" : `${f0(t.claim_cm)} cm`),
       h("td", { class: "num" }, latText(t.lat_ms)),

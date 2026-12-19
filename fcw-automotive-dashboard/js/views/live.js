@@ -1,13 +1,13 @@
 import { store, on } from "../store.js";
 import { CHECKS, MODES } from "../protocol.js";
-import { createRadar } from "../radar.js";
+import { createSensorView } from "../sensor-view.js";
 import { lineChart } from "../charts.js";
 import { $, h, icon, clock, f1, f0, latText, modeLabel, modeShort, scenarioLabel, decisionTag, reasonText, checkDetail, throttleFrame } from "../util.js";
 
 const WINDOW_S = 60;
 
 export function initLive() {
-  const radar = createRadar($("#radar"));
+  const radar = createSensorView($("#radar"), $("#sensor-live"));
   const chart = lineChart($("#dist-chart"), { height: 210 });
   const verdict = $("#verdict");
 
@@ -25,13 +25,13 @@ export function initLive() {
       points = recent.map(t => [(Date.parse(t.at) - now) / 1000, t.d_cm]);
     }
     chart.update({
-      series: [{ name: "Distance", color: "var(--s1)", points }],
+      series: [{ name: "Distance", color: "var(--ink)", points }],
       xDomain: [-WINDOW_S, 0],
       yMax: 250,
       yLabel: "cm",
       xFormat: (v, long) => (long ? `${Math.abs(v).toFixed(1)} s ago` : v === 0 ? "now" : `${v}s`),
       yFormat: (v, long) => (long ? `${f1(v)} cm` : String(v)),
-      refs: [{ y: thr, label: `THRESHOLD ${f0(thr)} cm` }],
+      refs: [{ y: thr, label: `Threshold ${f0(thr)} cm` }],
       events: recent.map(t => ({
         x: (Date.parse(t.at) - now) / 1000,
         kind: t.decision === "ACCEPT" ? "accept" : "reject",
@@ -46,21 +46,19 @@ export function initLive() {
   const drawSample = throttleFrame(() => {
     const s = store.live.lastSample;
     if (!s) return;
-    radar.setObstacle(s.d_cm);
-    radar.setTrail(store.live.samples);
     setGauges(s);
   }, 90);
 
-  on("sample", () => { drawSample(); drawChart(); });
+  // every raw sample goes to the sensor view: its tracker needs the whole stream to filter glitches
+  on("sample", s => { radar.setObstacle(s.d_cm); drawSample(); drawChart(); });
 
   on("decision", t => {
     // verdict banner
     verdict.className = `verdict ${t.decision === "ACCEPT" ? "accept" : "reject"}`;
     void verdict.offsetWidth;
     verdict.classList.add("flash");
-    const iconEl = $(".verdict-icon", verdict);
-    iconEl.replaceChildren(icon(t.decision === "ACCEPT" ? "warn" : "shield"));
-    $("#verdict-title").textContent = t.decision === "ACCEPT" ? "FORWARD COLLISION WARNING" : "WARNING FILTERED";
+    $("#verdict-title").textContent = t.decision === "ACCEPT" ? "Accepted" : "Rejected";
+    $("#verdict-stamp").textContent = `${t.trial != null ? `No. ${t.trial} · ` : ""}${clock(t.at || Date.now())}`;
     $("#verdict-reason").textContent = reasonText(t);
     $("#verdict-trial").textContent = t.trial ?? "—";
     $("#verdict-scenario").textContent = t.scenario ? scenarioLabel(t.scenario) : t.sent_scenario ? `${scenarioLabel(t.sent_scenario)} (not recorded)` : "Unlabelled";
@@ -70,7 +68,7 @@ export function initLive() {
 
     renderChecks(t);
     radar.setDecision(t);
-    if (!store.live.samples.length) { radar.setObstacle(t.d_cm); setGauges(t); }
+    if (!store.live.samples.length) { radar.setObstacle(t.d_cm, true); setGauges(t); }
     renderFeed();
     drawChart();
   });
@@ -80,7 +78,7 @@ export function initLive() {
     const d = store.device.defender;
     if (d.thr_cm) radar.setThreshold(d.thr_cm);
     $("#g-mode").textContent = d.mode ? modeShort(d.mode) : "—";
-    $("#g-mode-sub").textContent = d.mode ? `${modeLabel(d.mode)} · threshold ${f0(d.thr_cm)} cm` : "threshold —";
+    $("#g-mode-sub").textContent = d.thr_cm != null ? `thr ${f0(d.thr_cm)} cm` : "";
     if (!store.live.lastDecision) renderChecks(null);
     if (!d.connected && !store.demo) resetVerdict();
   });
@@ -92,20 +90,23 @@ export function initLive() {
 function resetVerdict() {
   const v = $("#verdict");
   v.className = "verdict idle";
-  $(".verdict-icon", v).replaceChildren(icon("scan"));
-  $("#verdict-title").textContent = "MONITORING";
-  $("#verdict-reason").textContent = "Waiting for a forward collision warning. Connect the defender or turn on Demo.";
+  $("#verdict-title").textContent = "Listening";
+  $("#verdict-stamp").textContent = "—";
+  $("#verdict-reason").textContent = "No warning received yet. Connect the defender in Setup, or switch on Demo.";
 }
 
 function setGauges(s) {
-  $("#g-distance").textContent = s.d_cm === null || s.d_cm === undefined ? "no echo" : f1(s.d_cm);
-  $("#g-distance-sub").textContent = s.d_cm === null || s.d_cm === undefined ? "HC-SR04 · nothing in range" : "HC-SR04 · cm";
+  const none = s.d_cm === null || s.d_cm === undefined;
+  $("#g-distance").textContent = none ? "No echo" : f1(s.d_cm);
+  $("#g-distance-sub").textContent = none ? "" : "cm";
   $("#g-speed").textContent = s.v_cms === null || s.v_cms === undefined ? "—" : f1(s.v_cms);
-  $("#g-ttc").textContent = s.ttc_s === null || s.ttc_s === undefined ? "∞" : f1(s.ttc_s);
+  const ttc = $("#g-ttc");
+  ttc.textContent = s.ttc_s === null || s.ttc_s === undefined ? "∞" : f1(s.ttc_s);
+  ttc.classList.toggle("warn", s.ttc_s != null && s.ttc_s < 2);
   const imu = $("#g-imu");
   imu.textContent = s.a_g === null || s.a_g === undefined ? "—" : `${s.a_g >= 0 ? "+" : ""}${s.a_g.toFixed(2)}`;
   imu.classList.toggle("shock", s.motion === "SHOCK");
-  $("#g-imu-sub").textContent = `MPU-6050 · g${s.motion ? ` · ${s.motion.toLowerCase()}` : ""}`;
+  $("#g-imu-sub").textContent = `g${s.motion ? ` · ${s.motion.toLowerCase()}` : ""}`;
 }
 
 function renderChecks(t) {
@@ -116,13 +117,15 @@ function renderChecks(t) {
     const inMode = active.has(c.id);
     const state = t ? t.checks[c.id] : null;
     const cls = !inMode ? "off" : state || "";
-    const ic = state === "pass" ? "check" : state === "fail" ? "x" : "dash";
-    const detail = t ? checkDetail(t, c.id, state, inMode) : inMode ? c.hint : "not used in this mode";
+    const word = !inMode ? "Off" : state === "pass" ? "Pass" : state === "fail" ? "Fail" : state === "skip" ? "Skip" : "—";
+    const detail = t ? checkDetail(t, c.id, state, inMode) : inMode ? "" : "not used in this mode";
     return h("li", { class: cls, title: c.hint },
-      h("span", { class: "check-icon" }, icon(ic)),
-      h("div", {}, h("strong", {}, c.label), h("small", {}, detail)));
+      h("span", { class: "c-name" }, c.label),
+      h("span", { class: "c-lead", "aria-hidden": "true" }),
+      h("span", { class: "c-detail" }, detail),
+      h("span", { class: "c-state" }, word));
   }));
-  $("#check-foot").textContent = `Mode: ${modeLabel(mode)}. ${mode === "LEGACY" ? "The original firmware checks proximity only." : "A warning is accepted only if every check in this mode passes."}`;
+  $("#check-foot").textContent = `${modeLabel(mode)} mode. ${mode === "LEGACY" ? "The original firmware checks proximity only." : "A warning is accepted only if every active check passes."}`;
 }
 
 function renderFeed() {
