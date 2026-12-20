@@ -1,4 +1,5 @@
 #include <WiFi.h>
+#include <WiFiMulti.h>
 #include <WiFiUdp.h>
 #include <Wire.h>
 #include <string.h>
@@ -6,8 +7,12 @@
 // =========================
 // Wi-Fi settings
 // =========================
-const char *WIFI_SSID = "WIFI";
-const char *WIFI_PASSWORD = "PASSWORD";
+// Network names and passwords live in secrets.h (same folder, never committed).
+// The board joins whichever of the two networks is available.
+#include "secrets.h"
+
+WiFiMulti wifiMulti;
+const uint32_t WIFI_CONNECT_TIMEOUT_MS = 10000;
 
 WiFiUDP udp;
 const unsigned int UDP_PORT = 4210;
@@ -27,6 +32,16 @@ const int BUZZER_PIN = 17; // Transistor -> buzzer
 // IMU setup
 // =========================
 const byte IMU_ADDR = 0x68;
+
+// IMU calibration (done once at boot, board lying flat and still, chip facing up)
+const float ACC_LSB_PER_G = 16384.0;   // +-2 g range (power-on default)
+const float GYRO_LSB_PER_DPS = 131.0;  // +-250 deg/s range (power-on default)
+const int CALIB_SAMPLES = 200;
+const int CALIB_MAX_GYRO_SPREAD = 300; // raw units (~2.3 deg/s): more means the board moved
+
+bool imuCalibrated = false;
+float accOffX = 0, accOffY = 0, accOffZ = 0;
+float gyroOffX = 0, gyroOffY = 0, gyroOffZ = 0;
 
 // Desk-scale demo threshold only
 const float CLOSE_DISTANCE_CM = 100.0;
@@ -90,6 +105,87 @@ bool readIMU(int16_t &ax, int16_t &ay, int16_t &az,
     gz = read16(data[12], data[13]);
 
     return true;
+}
+
+// Averages CALIB_SAMPLES readings while the board is still.
+// Accelerometer: X and Y should read 0 g and Z should read +1 g (gravity).
+// Gyroscope: all three axes should read 0 deg/s.
+void calibrateIMU()
+{
+    Serial.println("Calibrating IMU - keep the board flat and still...");
+
+    long sumAx = 0, sumAy = 0, sumAz = 0;
+    long sumGx = 0, sumGy = 0, sumGz = 0;
+    int16_t minG[3] = {32767, 32767, 32767};
+    int16_t maxG[3] = {-32768, -32768, -32768};
+    int good = 0;
+
+    for (int i = 0; i < CALIB_SAMPLES; i++)
+    {
+        int16_t ax, ay, az, gx, gy, gz;
+
+        if (readIMU(ax, ay, az, gx, gy, gz))
+        {
+            sumAx += ax;
+            sumAy += ay;
+            sumAz += az;
+            sumGx += gx;
+            sumGy += gy;
+            sumGz += gz;
+
+            int16_t g[3] = {gx, gy, gz};
+            for (int k = 0; k < 3; k++)
+            {
+                minG[k] = min(minG[k], g[k]);
+                maxG[k] = max(maxG[k], g[k]);
+            }
+
+            good++;
+        }
+
+        delay(5);
+    }
+
+    if (good < CALIB_SAMPLES / 2)
+    {
+        Serial.println("IMU calibration FAILED (too few readings) - using raw values.");
+        return;
+    }
+
+    accOffX = (float)sumAx / good;
+    accOffY = (float)sumAy / good;
+    accOffZ = (float)sumAz / good - ACC_LSB_PER_G; // keep +1 g of gravity on Z
+    gyroOffX = (float)sumGx / good;
+    gyroOffY = (float)sumGy / good;
+    gyroOffZ = (float)sumGz / good;
+    imuCalibrated = true;
+
+    Serial.print("IMU calibrated from ");
+    Serial.print(good);
+    Serial.println(" samples.");
+
+    Serial.print("ACC offsets (raw): ");
+    Serial.print(accOffX, 0);
+    Serial.print(", ");
+    Serial.print(accOffY, 0);
+    Serial.print(", ");
+    Serial.println(accOffZ, 0);
+
+    Serial.print("GYRO offsets (raw): ");
+    Serial.print(gyroOffX, 0);
+    Serial.print(", ");
+    Serial.print(gyroOffY, 0);
+    Serial.print(", ");
+    Serial.println(gyroOffZ, 0);
+
+    for (int k = 0; k < 3; k++)
+    {
+        if (maxG[k] - minG[k] > CALIB_MAX_GYRO_SPREAD)
+        {
+            Serial.println("WARNING: the board moved during calibration - press EN/RST to redo it.");
+            break;
+        }
+    }
 }
 
 float readDistanceCM()
@@ -201,18 +297,19 @@ void updateWarningOutputs()
 void connectWiFi()
 {
     WiFi.mode(WIFI_STA);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    wifiMulti.addAP(HOME_SSID, HOME_PASS);
+    wifiMulti.addAP(HOTSPOT_SSID, HOTSPOT_PASS);
 
     Serial.print("Connecting to Wi-Fi");
 
-    while (WiFi.status() != WL_CONNECTED)
+    while (wifiMulti.run(WIFI_CONNECT_TIMEOUT_MS) != WL_CONNECTED)
     {
-        delay(500);
         Serial.print(".");
     }
 
     Serial.println();
-    Serial.println("Wi-Fi connected");
+    Serial.print("Wi-Fi connected to: ");
+    Serial.println(WiFi.SSID());
     Serial.print("ESP32 IP: ");
     Serial.println(WiFi.localIP());
 
@@ -260,6 +357,23 @@ void processWarning()
         Serial.print(gy);
         Serial.print(", ");
         Serial.println(gz);
+
+        if (imuCalibrated)
+        {
+            Serial.print("ACC calibrated (g): ");
+            Serial.print((ax - accOffX) / ACC_LSB_PER_G, 3);
+            Serial.print(", ");
+            Serial.print((ay - accOffY) / ACC_LSB_PER_G, 3);
+            Serial.print(", ");
+            Serial.println((az - accOffZ) / ACC_LSB_PER_G, 3);
+
+            Serial.print("GYRO calibrated (deg/s): ");
+            Serial.print((gx - gyroOffX) / GYRO_LSB_PER_DPS, 2);
+            Serial.print(", ");
+            Serial.print((gy - gyroOffY) / GYRO_LSB_PER_DPS, 2);
+            Serial.print(", ");
+            Serial.println((gz - gyroOffZ) / GYRO_LSB_PER_DPS, 2);
+        }
     }
     else
     {
@@ -314,6 +428,8 @@ void setup()
         Serial.println("Could not read IMU WHO_AM_I.");
     }
 
+    calibrateIMU();
+
     connectWiFi();
 
     Serial.println();
@@ -331,8 +447,15 @@ void loop()
     if (WiFi.status() != WL_CONNECTED)
     {
         Serial.println("Wi-Fi lost - reconnecting...");
-        WiFi.reconnect();
-        delay(1000);
+
+        if (wifiMulti.run(WIFI_CONNECT_TIMEOUT_MS) == WL_CONNECTED)
+        {
+            Serial.print("Wi-Fi reconnected to: ");
+            Serial.println(WiFi.SSID());
+            Serial.print("ESP32 IP: ");
+            Serial.println(WiFi.localIP());
+        }
+
         return;
     }
 

@@ -10,6 +10,21 @@
   font-display: swap;
 }
 
+/* The Monitor verdict word ("Accepted" / "Rejected") is set in Gotham. Gotham is a licensed font,
+   so it is used only when installed on the viewer's computer; otherwise Montserrat (SIL OFL,
+   bundled), the closest free match, takes its place. */
+@font-face {
+  font-family: "Gotham";
+  src: local("Gotham Medium"), local("Gotham-Medium"), local("Gotham");
+  font-weight: 500;
+}
+@font-face {
+  font-family: "Montserrat";
+  src: url("../assets/fonts/montserrat-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
 

@@ -11,7 +11,8 @@
 .eyebrow-row .eyebrow:first-child { color: var(--brass); }
 .verdict-word {
   margin: 26px 0 0 -.05em;
-  font-size: clamp(64px, 8.2vw, 120px); line-height: .9; letter-spacing: -.055em;
+  font-family: "Gotham", "Montserrat", var(--sans); font-weight: 500;
+  font-size: clamp(56px, 7vw, 104px); line-height: .95; letter-spacing: -.035em;
   color: var(--slate);
   transition: color .25s;
 }

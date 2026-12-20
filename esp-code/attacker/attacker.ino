@@ -1,11 +1,16 @@
 #include <ESP8266WiFi.h>
+#include <ESP8266WiFiMulti.h>
 #include <WiFiUdp.h>
 
 // =========================
 // Wi-Fi settings
 // =========================
-const char *ssid = "WIFI";
-const char *password = "PASSWORD";
+// Network names and passwords live in secrets.h (same folder, never committed).
+// The board joins whichever of the two networks is available.
+#include "secrets.h"
+
+ESP8266WiFiMulti wifiMulti;
+const uint32_t WIFI_JOIN_TIMEOUT_MS = 10000; // own name: the ESP8266 library already defines WIFI_CONNECT_TIMEOUT_MS
 
 const IPAddress defenderIP(192, 168, 1, 112);
 const unsigned int defenderPort = 4210;
@@ -388,19 +393,20 @@ void setup()
     initializeButton(modeButton);
 
     WiFi.mode(WIFI_STA);
-    WiFi.begin(ssid, password);
+    wifiMulti.addAP(HOME_SSID, HOME_PASS);
+    wifiMulti.addAP(HOTSPOT_SSID, HOTSPOT_PASS);
 
     Serial.println();
     Serial.print("Connecting to Wi-Fi");
 
-    while (WiFi.status() != WL_CONNECTED)
+    while (wifiMulti.run(WIFI_JOIN_TIMEOUT_MS) != WL_CONNECTED)
     {
-        delay(500);
         Serial.print(".");
     }
 
     Serial.println();
-    Serial.println("Wi-Fi connected");
+    Serial.print("Wi-Fi connected to: ");
+    Serial.println(WiFi.SSID());
 
     Serial.print("Attacker IP: ");
     Serial.println(WiFi.localIP());
