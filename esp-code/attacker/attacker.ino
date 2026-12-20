@@ -12,8 +12,21 @@
 ESP8266WiFiMulti wifiMulti;
 const uint32_t WIFI_JOIN_TIMEOUT_MS = 10000; // own name: the ESP8266 library already defines WIFI_CONNECT_TIMEOUT_MS
 
-const IPAddress defenderIP(192, 168, 1, 112);
+// The defender's IP address is never hard-coded, so this works on home Wi-Fi and
+// on the phone hotspot alike:
+//  1. Discovery: broadcast "FCW_HELLO" until the defender answers.
+//  2. Then send warnings directly to the address it answered from.
+// Warnings are not broadcast once the defender is known, because some networks
+// (routers with extenders or mesh) deliver each broadcast twice, which would
+// double-count trials.
 const unsigned int defenderPort = 4210;
+
+bool defenderKnown = false;
+IPAddress defenderAddress;
+unsigned long lastHelloAt = 0;
+const unsigned long HELLO_INTERVAL_MS = 1000;
+unsigned int unansweredDirectSends = 0;
+const unsigned int MAX_UNANSWERED = 3; // then assume the defender moved and search again
 
 WiFiUDP udp;
 
@@ -172,17 +185,85 @@ void cycleMode()
 }
 
 // =========================
+// Broadcast address of the current network, e.g. 192.168.1.255
+// (kept here, below the type definitions, because the Arduino IDE
+// auto-declares functions above the first function in the file)
+// =========================
+IPAddress broadcastAddress()
+{
+    IPAddress ip = WiFi.localIP();
+    IPAddress mask = WiFi.subnetMask();
+    IPAddress bcast;
+
+    for (int i = 0; i < 4; i++)
+    {
+        bcast[i] = ip[i] | (~mask[i] & 0xFF);
+    }
+
+    return bcast;
+}
+
+void forgetDefender(const char *why)
+{
+    if (defenderKnown)
+    {
+        Serial.print("Defender lost (");
+        Serial.print(why);
+        Serial.println(") - searching again.");
+    }
+
+    defenderKnown = false;
+    unansweredDirectSends = 0;
+}
+
+// Called from loop(): while the defender is unknown, broadcast a hello once a second.
+void discoverDefender()
+{
+    if (defenderKnown || WiFi.status() != WL_CONNECTED)
+    {
+        return;
+    }
+
+    unsigned long now = millis();
+
+    if (lastHelloAt != 0 && now - lastHelloAt < HELLO_INTERVAL_MS)
+    {
+        return;
+    }
+
+    lastHelloAt = now;
+
+    if (udp.beginPacket(broadcastAddress(), defenderPort))
+    {
+        udp.print("FCW_HELLO");
+        udp.endPacket();
+        Serial.println("Looking for defender...");
+    }
+}
+
+// =========================
 // Send a text packet
 // =========================
 bool sendPacket(const char *payload)
 {
     if (WiFi.status() != WL_CONNECTED)
     {
+        forgetDefender("Wi-Fi disconnected");
         Serial.println("Not sent: Wi-Fi disconnected.");
         return false;
     }
 
-    if (!udp.beginPacket(defenderIP, defenderPort))
+    // Too many direct sends without any reply: the defender probably rebooted
+    // or changed address, so go back to discovery.
+    if (defenderKnown && unansweredDirectSends >= MAX_UNANSWERED)
+    {
+        forgetDefender("no replies");
+    }
+
+    // Direct once the defender is known; broadcast only as a fallback.
+    IPAddress target = defenderKnown ? defenderAddress : broadcastAddress();
+
+    if (!udp.beginPacket(target, defenderPort))
     {
         Serial.println("Send failed: could not start UDP packet.");
         return false;
@@ -196,8 +277,23 @@ bool sendPacket(const char *payload)
         return false;
     }
 
+    if (defenderKnown)
+    {
+        unansweredDirectSends++;
+    }
+
     Serial.print("Sent: ");
-    Serial.println(payload);
+    Serial.print(payload);
+
+    if (defenderKnown)
+    {
+        Serial.print(" -> ");
+        Serial.println(target);
+    }
+    else
+    {
+        Serial.println(" (broadcast: defender not found yet, it may arrive twice)");
+    }
 
     return true;
 }
@@ -365,7 +461,7 @@ void updateSending()
 }
 
 // =========================
-// Discard incoming ACKs
+// Show incoming ACKs (they now carry the defender's verdict)
 // =========================
 void drainReplies()
 {
@@ -374,10 +470,47 @@ void drainReplies()
     if (packetSize > 0)
     {
         char buffer[64];
+        int length = udp.read(buffer, sizeof(buffer) - 1);
 
+        // Discard anything longer than the buffer.
         while (udp.available() > 0)
         {
-            udp.read(buffer, sizeof(buffer));
+            udp.read();
+        }
+
+        if (length > 0)
+        {
+            buffer[length] = '\0';
+            IPAddress from = udp.remoteIP();
+
+            // Any answer from the defender (hello or warning ACK) tells us its address.
+            bool fromDefender =
+                strncmp(buffer, "FCW_HELLO_ACK", 13) == 0 ||
+                strncmp(buffer, "ACK_FROM_ESP32", 14) == 0;
+
+            if (fromDefender)
+            {
+                unansweredDirectSends = 0;
+
+                if (!defenderKnown || defenderAddress != from)
+                {
+                    defenderAddress = from;
+                    defenderKnown = true;
+
+                    Serial.print("Defender found at ");
+                    Serial.print(from);
+                    Serial.println(" - sending directly from now on.");
+                }
+            }
+
+            // Hello answers are only for discovery, so don't print each one.
+            if (strncmp(buffer, "FCW_HELLO_ACK", 13) != 0)
+            {
+                Serial.print("Reply from ");
+                Serial.print(from);
+                Serial.print(": ");
+                Serial.println(buffer);
+            }
         }
     }
 }
@@ -410,6 +543,11 @@ void setup()
 
     Serial.print("Attacker IP: ");
     Serial.println(WiFi.localIP());
+
+    Serial.print("Searching for defender via broadcast: ");
+    Serial.print(broadcastAddress());
+    Serial.print(":");
+    Serial.println(defenderPort);
 
     if (udp.begin(4211) != 1)
     {
@@ -450,6 +588,7 @@ void loop()
         handleSendButton();
     }
 
+    discoverDefender();
     updateSending();
     drainReplies();
 }

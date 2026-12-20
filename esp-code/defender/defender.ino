@@ -297,6 +297,12 @@ void updateWarningOutputs()
 void connectWiFi()
 {
     WiFi.mode(WIFI_STA);
+
+    // Keep the radio always on. With the default power saving, broadcast
+    // warnings can be delayed by ~100-300 ms or missed, which would distort
+    // the latency results.
+    WiFi.setSleep(false);
+
     wifiMulti.addAP(HOME_SSID, HOME_PASS);
     wifiMulti.addAP(HOTSPOT_SSID, HOTSPOT_PASS);
 
@@ -322,7 +328,8 @@ void connectWiFi()
 // =========================
 // Warning processing
 // =========================
-void processWarning()
+// Returns true if the warning was accepted.
+bool processWarning()
 {
     float distance = readDistanceCM();
 
@@ -385,11 +392,11 @@ void processWarning()
     if (distance > 0 && distance <= CLOSE_DISTANCE_CM)
     {
         warningAccepted(distance);
+        return true;
     }
-    else
-    {
-        warningRejected(distance);
-    }
+
+    warningRejected(distance);
+    return false;
 }
 
 // =========================
@@ -475,23 +482,56 @@ void loop()
 
         incomingPacket[length] = '\0';
 
+        // Ignore trailing newline/spaces (e.g. "FCW_WARN\n" from netcat).
+        while (length > 0 &&
+               (incomingPacket[length - 1] == '\n' ||
+                incomingPacket[length - 1] == '\r' ||
+                incomingPacket[length - 1] == ' '))
+        {
+            incomingPacket[--length] = '\0';
+        }
+
+        // Remember the sender before anything else touches the UDP object.
+        IPAddress senderIP = udp.remoteIP();
+        uint16_t senderPort = udp.remotePort();
+
+        // Discovery: a sender looking for this defender. Not a warning, so it
+        // is answered and logged separately and never counted as a trial.
+        if (strcmp(incomingPacket, "FCW_HELLO") == 0)
+        {
+            udp.beginPacket(senderIP, senderPort);
+            udp.print("FCW_HELLO_ACK");
+            udp.endPacket();
+
+            Serial.print("Discovery: sender at ");
+            Serial.print(senderIP);
+            Serial.println(" found this defender.");
+            return;
+        }
+
         Serial.println();
         Serial.print("Received from ");
-        Serial.print(udp.remoteIP());
+        Serial.print(senderIP);
         Serial.print(": ");
         Serial.println(incomingPacket);
 
-        udp.beginPacket(udp.remoteIP(), udp.remotePort());
-        udp.print("ACK_FROM_ESP32");
-        udp.endPacket();
+        const char *verdict;
 
         if (strcmp(incomingPacket, "FCW_WARN") == 0)
         {
-            processWarning();
+            verdict = processWarning() ? "ACCEPT" : "REJECT";
         }
         else
         {
             Serial.println("Ignored: unrecognized message.");
+            verdict = "IGNORED";
         }
+
+        // ACK is sent after the decision so it can carry the verdict.
+        // It keeps the original "ACK_FROM_ESP32" prefix, so old tools still work.
+        udp.beginPacket(senderIP, senderPort);
+        udp.print("ACK_FROM_ESP32,decision=");
+        udp.print(verdict);
+        udp.endPacket();
     }
 }
