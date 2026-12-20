@@ -14,8 +14,9 @@
 //   LEGACY_TRUE       FCW_WARN (v1)              (obstacle at 40-60 cm)
 //   LEGACY_FALSE      FCW_WARN (v1)              (path clear)
 //
-// Control:  D6 button = choose scenario, D2 button = send it,
-//           or serial / dashboard:  SEND <SCENARIO> [claim_cm]   STATUS   HELP
+// Control:  D6 button = choose scenario (the dashboard's Trials page follows it),
+//           D2 button = send it,
+//           or serial / dashboard:  SEND <SCENARIO> [claim_cm]   SELECT <SCENARIO>   STATUS   HELP
 //
 // Needs secrets.h in this folder with HOME_SSID, HOME_PASS, HOTSPOT_SSID,
 // HOTSPOT_PASS and FCW_SHARED_KEY (the same key as on the defender).
@@ -110,6 +111,10 @@ const char *const SCENARIO_NAMES[SC_COUNT] = {
 const uint32_t DEFAULT_CLAIM_CM[SC_COUNT] = {50, 50, 20, 50, 0, 0, 0, 0};
 
 int buttonScenario = SC_GENUINE;
+
+// D6 cycles through the v2 scenarios only. LEGACY_* test the old firmware and
+// stay reachable with the SEND / SELECT commands.
+const int BUTTON_SCENARIO_COUNT = SC_LEGACY_TRUE;
 
 // =========================
 // Sequence numbers (replay protection)
@@ -207,7 +212,19 @@ void sendHello()
     line.str("fw", FW_VERSION);
     line.str("id", SENDER_ID);
     line.str("target", target);
+    line.str("scenario", SCENARIO_NAMES[buttonScenario]);
     sendTelemetry(line);
+}
+
+// Tells the dashboard which scenario D2 will send, so its Trials page follows the board.
+void announceScenario()
+{
+    ew::JsonLine line("select");
+    line.str("node", "sender");
+    line.str("scenario", SCENARIO_NAMES[buttonScenario]);
+    sendTelemetry(line);
+
+    Serial.printf("Button scenario: %s\n", SCENARIO_NAMES[buttonScenario]);
 }
 
 // =====================================================================
@@ -697,7 +714,7 @@ void drainReplies()
 // =====================================================================
 void printHelp()
 {
-    Serial.println("Commands: SEND <SCENARIO> [claim_cm], STATUS, HELP");
+    Serial.println("Commands: SEND <SCENARIO> [claim_cm], SELECT <SCENARIO>, STATUS, HELP");
     Serial.print("Scenarios:");
     for (int i = 0; i < SC_COUNT; i++)
     {
@@ -738,8 +755,9 @@ void handleCommand(char *text)
         return;
     }
 
-    if (strcmp(cmd, "SEND") == 0)
+    if (strcmp(cmd, "SEND") == 0 || strcmp(cmd, "SELECT") == 0)
     {
+        bool select = strcmp(cmd, "SELECT") == 0;
         char *name = strtok_r(NULL, " \t", &save);
         char *claimText = strtok_r(NULL, " \t", &save);
 
@@ -754,7 +772,16 @@ void handleCommand(char *text)
 
         if (sc < 0)
         {
-            logTelemetry("warn", "SEND needs a scenario name - type HELP for the list");
+            logTelemetry("warn", select ? "SELECT needs a scenario name - type HELP for the list"
+                                        : "SEND needs a scenario name - type HELP for the list");
+            return;
+        }
+
+        // SELECT: make D2 send this scenario (the dashboard calls it when a card is clicked).
+        if (select)
+        {
+            buttonScenario = sc;
+            announceScenario();
             return;
         }
 
@@ -888,8 +915,8 @@ void loop()
 
     if (buttonPressed(scenarioButton))
     {
-        buttonScenario = (buttonScenario + 1) % SC_COUNT;
-        Serial.printf("Button scenario: %s\n", SCENARIO_NAMES[buttonScenario]);
+        buttonScenario = (buttonScenario + 1 < BUTTON_SCENARIO_COUNT) ? buttonScenario + 1 : 0;
+        announceScenario();
     }
     else if (buttonPressed(sendButton))
     {

@@ -190,6 +190,7 @@ export function fromObject(o, raw = "") {
   if (type === "sample") return { type, ...normalizeSample(o) };
   if (type === "hello" || type === "config") return { ...o, type, mode: o.mode ? upper(o.mode) : undefined };
   if (type === "sent" || type === "ack") return { ...o, type, scenario: o.scenario ? upper(o.scenario) : null, seq: num(o.seq) };
+  if (type === "select") return { type, scenario: o.scenario ? upper(o.scenario) : null }; // sender's D6 button
   if (type === "log") return { type, level: o.level || "info", msg: String(o.msg ?? "") };
   return { type: "log", level: "warn", msg: raw || JSON.stringify(o), malformed: true };
 }

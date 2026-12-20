@@ -62,6 +62,11 @@ function availableScenarios() {
   return mode ? scenariosForMode(mode) : SCENARIOS;
 }
 
+function senderIsV2() {
+  const fw = String(store.device.sender.fw || "");
+  return isLinked("sender") && fw !== "" && !fw.includes("legacy");
+}
+
 function sessionTrials() {
   return store.trials.filter(t => t.session === store.sessionId);
 }
@@ -98,7 +103,13 @@ function renderScenarios() {
     const selected = s.id === store.experiment.scenario;
     return h("button", {
       class: "scenario", role: "radio", "aria-checked": String(selected), type: "button",
-      onclick: () => { store.experiment.scenario = s.id; save(); emit("experiment"); }
+      onclick: () => {
+        store.experiment.scenario = s.id;
+        save();
+        emit("experiment");
+        // keep the sender's D2 button on the same scenario (v2 sender over USB)
+        if (senderIsV2() && !store.demo) sendCommand("sender", `SELECT ${s.id}`, { silent: true });
+      }
     },
       h("strong", {}, s.label),
       h("span", { class: "sc-attack" }, s.attack),
@@ -126,11 +137,15 @@ function renderRun() {
   $("#send-once").disabled = !canSend;
   $("#auto-run").disabled = !canSend;
   $("#auto-run").textContent = autoRun ? `Stop auto-run (${autoRun.left} left)` : "Start auto-run";
+  const followNote = senderIsV2() && !store.demo ? " D6 on the ESP8266 picks the scenario here too." : "";
+  const legacySender = String(sender.fw || "").includes("legacy");
   $("#run-hint").textContent = canSend
     ? (store.experiment.recording
-      ? "Recording. Every warning the defender decides is labelled with this scenario."
-      : "Sending turns recording on automatically.")
-    : `Sender not controllable from here. Turn recording on, set up the scene, then press the send button (D2) on the ESP8266${s.id === "MALFORMED" ? " in INVALID mode" : ""}. Each decision is labelled “${s.short}”.`;
+      ? `Recording. Every warning the defender decides is labelled with its scenario.${followNote}`
+      : `Sending turns recording on automatically.${followNote}`)
+    : legacySender
+      ? `Sender not controllable from here. Turn recording on, set up the scene, then press the send button (D2) on the ESP8266${s.id === "MALFORMED" ? " in INVALID mode" : ""}. Each decision is labelled “${s.short}”.`
+      : "Connect the sender over USB (Setup) so this page follows its D6 button. Without it, pick the same scenario here and with D6 on the ESP8266, turn recording on, then press D2.";
 }
 
 function renderProgress() {

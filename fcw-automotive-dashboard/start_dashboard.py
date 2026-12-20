@@ -53,6 +53,11 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         # Always serve the newest files: no Ctrl+F5 needed after an edit.
         self.send_header("Cache-Control", "no-store")
+        # When the page itself loads, also drop any copies the browser saved
+        # earlier (e.g. from an older server). "cache" clears only cached files,
+        # never the saved trials (those live in localStorage).
+        if self.path.split("?")[0].endswith((".html", "/")):
+            self.send_header("Clear-Site-Data", '"cache"')
         super().end_headers()
 
     def log_message(self, format, *args):

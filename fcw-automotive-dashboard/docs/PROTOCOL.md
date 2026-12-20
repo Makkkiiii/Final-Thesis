@@ -98,6 +98,14 @@ TLM {"type":"decision", ...}
 The defender's UDP ACK becomes `ACK_FROM_ESP32,seq=43,decision=REJECT`. It keeps the old prefix,
 so the original Python test script still works. The sender measures the full network round trip (`rtt_ms`).
 
+### `select` (sender, when its D6 button or a `SELECT` command changes the scenario)
+
+```json
+{"type":"select","node":"sender","scenario":"FORGED"}
+```
+
+The dashboard's Trials page follows it. The sender's `hello` also carries `"scenario"`.
+
 ### `log`
 
 ```json
@@ -116,6 +124,7 @@ Sent over serial or WebSocket.
 | `TTC <s>` | defender | time-to-collision limit (informational) |
 | `STATUS` | both | re-send `hello` |
 | `SEND <SCENARIO> [claim_cm]` | sender | transmit one warning of that scenario |
+| `SELECT <SCENARIO>` | sender | make the D2 button send that scenario (sent when a Trials card is clicked) |
 
 ## 4. Filter modes
 

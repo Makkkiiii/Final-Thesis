@@ -2,14 +2,23 @@
 // Every line from every link goes through the protocol parser and into the store.
 import { createLineParser, fromObject } from "./protocol.js";
 import {
-  store, emit, pushConsole, pushSample, pushDecision, updateDevice, noteSent, noteAck
+  store, emit, save, pushConsole, pushSample, pushDecision, updateDevice, noteSent, noteAck
 } from "./store.js";
+import { scenarioById } from "./scenarios.js";
 
 let simulator = null;
 export const setSimulator = sim => { simulator = sim; };
 
 const links = { defender: null, sender: null };
 export const serialSupported = () => "serial" in navigator;
+
+// The Trials page follows the scenario chosen on the sender (its D6 button).
+function followSenderScenario(id) {
+  if (!scenarioById(id) || store.experiment.scenario === id) return;
+  store.experiment.scenario = id;
+  save();
+  emit("experiment");
+}
 
 // ---------- message routing ----------
 export function handleMessage(node, msg, source) {
@@ -23,8 +32,12 @@ export function handleMessage(node, msg, source) {
       const patch = {};
       for (const k of ["fw", "ip", "mode", "thr_cm", "tol_cm", "ttc_s", "id", "target"]) if (msg[k] !== undefined) patch[k] = msg[k];
       updateDevice(target, patch);
+      if (target === "sender" && msg.scenario) followSenderScenario(String(msg.scenario).toUpperCase());
       break;
     }
+    case "select":
+      followSenderScenario(msg.scenario);
+      break;
     case "sample":
       pushSample(msg);
       break;
@@ -161,8 +174,9 @@ export async function connectSerial(node) {
     links[node] = link;
     updateDevice(node, { connected: true, via: "serial" });
     pushConsole(node, "— serial connected —", "info", "sys");
-    // Ask v2 firmware to introduce itself (legacy firmware just ignores it)
-    if (node === "defender") setTimeout(() => sendCommand(node, "STATUS", { silent: true }), 400);
+    // Ask v2 firmware to introduce itself (legacy firmware just ignores it).
+    // The sender's answer also tells the Trials page which scenario D2 will send.
+    setTimeout(() => sendCommand(node, "STATUS", { silent: true }), 400);
   } catch (err) {
     if (err.name !== "NotFoundError") emit("toast", { kind: "error", text: `Could not open serial port: ${err.message}` });
   }
