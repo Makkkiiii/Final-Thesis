@@ -183,6 +183,12 @@ export function deleteTrial(uidValue) {
   save();
   emit("trials");
 }
+// Deletes every trial of one session (the session itself stays).
+export function clearSessionTrials(sessionId) {
+  store.trials = store.trials.filter(x => x.session !== sessionId);
+  save();
+  emit("trials");
+}
 export function relabelTrial(uidValue, scenarioId) {
   const t = store.trials.find(x => x.uid === uidValue);
   const sc = scenarioById(scenarioId);

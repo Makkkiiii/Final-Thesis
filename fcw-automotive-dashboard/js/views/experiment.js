@@ -1,4 +1,4 @@
-import { store, on, emit, save, newSession, renameSession, currentSession, setTrialExcluded, deleteTrial, relabelTrial } from "../store.js";
+import { store, on, emit, save, newSession, renameSession, currentSession, setTrialExcluded, deleteTrial, relabelTrial, clearSessionTrials } from "../store.js";
 import { SCENARIOS, scenarioById, scenariosForMode } from "../scenarios.js";
 import { MODE_ORDER } from "../protocol.js";
 import { sendCommand, isLinked } from "../transport.js";
@@ -29,6 +29,14 @@ export function initExperiment() {
     save();
     renderProgress();
     renderScenarios();
+  });
+  $("#trials-clear").addEventListener("click", () => {
+    const n = sessionTrials().length;
+    const name = currentSession()?.name || "this session";
+    if (n && confirm(`Delete all ${n} trial${n === 1 ? "" : "s"} in "${name}"? This cannot be undone.`)) {
+      clearSessionTrials(store.sessionId);
+      toast(`Cleared ${n} trial${n === 1 ? "" : "s"}.`, "success");
+    }
   });
   $("#record-btn").addEventListener("click", () => setRecording(!store.experiment.recording));
   $("#send-once").addEventListener("click", () => sendOnce());
@@ -181,6 +189,7 @@ function renderTrials() {
   const table = $("#trials-table");
   const trials = sessionTrials().slice(-300).reverse();
   $("#trials-count").textContent = `${sessionTrials().length} received · showing latest ${trials.length}`;
+  $("#trials-clear").style.display = trials.length ? "" : "none"; // nothing to clear: hide it
   const head = h("thead", {}, h("tr", {},
     ...["#", "Time", "Scenario", "Mode", "Decision", "Correct", "Distance", "Claim", "Latency", "RTT", "Source", ""].map(x => h("th", {}, x))));
   if (!trials.length) {
