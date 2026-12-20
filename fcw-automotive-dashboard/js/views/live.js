@@ -92,7 +92,7 @@ function resetVerdict() {
   v.className = "verdict idle";
   $("#verdict-title").textContent = "Listening";
   $("#verdict-stamp").textContent = "—";
-  $("#verdict-reason").textContent = "No warning received yet. Connect the defender in Setup, or switch on Demo.";
+  $("#verdict-reason").textContent = "No warning received yet.";
 }
 
 function setGauges(s) {

@@ -78,8 +78,8 @@ function renderH1(sel, lab, all) {
     b.replaceChildren(h("div", {},
       h("div", { class: "h1-title" }, "No labelled trials in this selection"),
       h("div", { class: "h1-sub" }, demoOnly
-        ? "Only simulated trials exist so far. Switch “Data” to “Simulated only” to preview, or record trials on the hardware."
-        : `Use the Experiment tab: pick a scenario, start recording and send warnings. (${all.length} unlabelled decision${all.length === 1 ? "" : "s"} in this selection.)`)));
+        ? "Only simulated trials exist so far."
+        : `${all.length} unlabelled decision${all.length === 1 ? "" : "s"} in this selection.`)));
     return;
   }
   const v = h1Verdict(sel);
@@ -220,7 +220,7 @@ function renderThreshold(sel) {
     refs: [{ y: 90, label: "TARGET 90%" }],
     xFormat: (v, long) => (long ? `threshold ${v} cm` : `${v}`),
     yFormat: (v, long) => (long ? `${v.toFixed(1)}%` : `${v}`),
-    emptyText: thr.length === 1 ? `All trials used one threshold (${thr[0]} cm). Repeat at others to compare.` : "No data yet",
+    emptyText: thr.length === 1 ? `All trials used one threshold (${thr[0]} cm).` : "No data yet",
     ariaLabel: "TAR and TRR as the proximity threshold changes"
   });
 }

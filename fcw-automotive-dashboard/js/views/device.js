@@ -4,7 +4,7 @@ import { connectSerial, connectWebSocket, disconnect, sendCommand, serialSupport
 import { $, h, clock, modeLabel, toast } from "../util.js";
 
 const MODE_TEXT = {
-  NONE: "Baseline. Every well-formed warning is shown to the driver. This is the H1 comparison point.",
+  NONE: "No checks at all. Every well-formed warning reaches the driver. Used to show how much the other modes improve on doing nothing.",
   AUTH: "Standard V2V security only: HMAC signature + replay protection. No physical check, so insiders get through.",
   US: "Signature + freshness + ultrasonic proximity. Rejects warnings with nothing physically ahead.",
   FUSED: "The proposed filter. Adds claim-vs-measurement consistency and IMU/stability checks.",
@@ -106,8 +106,8 @@ function renderDevices() {
   const online = def.connected || store.demo;
   $("#cfg-apply").disabled = !online || legacy;
   $("#cfg-note").textContent = legacy
-    ? "The original firmware has a fixed 100 cm threshold and ignores commands. Upgrade it to v2 to change settings."
-    : online ? "" : "Connect the defender to change its settings.";
+    ? "Original firmware: fixed 100 cm threshold"
+    : "";
 }
 
 async function applyConfig() {
@@ -143,5 +143,5 @@ function renderConsole(full) {
 function renderStorage() {
   const bytes = new Blob([localStorage.getItem("fcw-dashboard-v2") || ""]).size;
   const demo = store.trials.filter(t => t.source === "demo").length;
-  $("#storage-info").textContent = `${store.trials.length} trials (${demo} simulated) in ${store.sessions.length} session${store.sessions.length === 1 ? "" : "s"} · ${(bytes / 1024).toFixed(0)} KB in this browser's local storage. Export important sessions; clearing browser data deletes them.`;
+  $("#storage-info").textContent = `${store.trials.length} trials (${demo} simulated) in ${store.sessions.length} session${store.sessions.length === 1 ? "" : "s"} · ${(bytes / 1024).toFixed(0)} KB in this browser's local storage.`;
 }

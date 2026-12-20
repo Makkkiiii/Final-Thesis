@@ -29,7 +29,6 @@
 .run-detail dd { font-size: 14.5px; line-height: 1.45; }
 .setup-box { border-left: 2px solid var(--ember); padding-left: 10px; }
 .run-actions { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line-strong); }
-#run-hint { margin-top: 12px; }
 
 .sc-cell { display: grid; grid-template-columns: 4.5em 64px; justify-content: start; gap: 3px 10px; align-items: center; }
 .sc-cell strong { font: 400 13px var(--mono); }
@@ -90,6 +89,7 @@
 .conn-row input { width: 150px; font-family: var(--mono); }
 .device-card .note { margin-bottom: 14px; }
 .conn-row .note { margin: 0; }
+#storage-info { margin: 0 0 18px; }
 
 .kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
 .kv > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); min-width: 0; }

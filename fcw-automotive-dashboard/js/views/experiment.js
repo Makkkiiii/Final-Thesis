@@ -145,15 +145,6 @@ function renderRun() {
   $("#send-once").disabled = !canSend;
   $("#auto-run").disabled = !canSend;
   $("#auto-run").textContent = autoRun ? `Stop auto-run (${autoRun.left} left)` : "Start auto-run";
-  const followNote = senderIsV2() && !store.demo ? " D6 on the ESP8266 picks the scenario here too." : "";
-  const legacySender = String(sender.fw || "").includes("legacy");
-  $("#run-hint").textContent = canSend
-    ? (store.experiment.recording
-      ? `Recording. Every warning the defender decides is labelled with its scenario.${followNote}`
-      : `Sending turns recording on automatically.${followNote}`)
-    : legacySender
-      ? `Sender not controllable from here. Turn recording on, set up the scene, then press the send button (D2) on the ESP8266${s.id === "MALFORMED" ? " in INVALID mode" : ""}. Each decision is labelled “${s.short}”.`
-      : "Connect the sender over USB (Setup) so this page follows its D6 button. Without it, pick the same scenario here and with D6 on the ESP8266, turn recording on, then press D2.";
 }
 
 function renderProgress() {
@@ -163,7 +154,7 @@ function renderProgress() {
   const scen = SCENARIOS.filter(s => trials.some(t => t.scenario === s.id) || availableScenarios().includes(s));
   $("#prog-total").textContent = `${trials.length} labelled trial${trials.length === 1 ? "" : "s"}`;
   if (!modes.length) {
-    table.replaceChildren(h("tbody", {}, h("tr", {}, h("td", { class: "empty" }, "Connect the defender (or turn on Demo) and record some trials."))));
+    table.replaceChildren(h("tbody", {}, h("tr", {}, h("td", { class: "empty" }, "No trials yet."))));
     return;
   }
   const target = store.experiment.target;
