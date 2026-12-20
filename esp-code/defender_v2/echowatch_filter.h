@@ -73,8 +73,79 @@ namespace ew
         float spreadCm;   // standard deviation of the recent samples
         bool hasSpeed;
         float speedCms;   // negative = getting closer
+        bool confirmed;   // the decision distance is backed by at least 2 recent readings
         bool shock;       // IMU saw a knock: ultrasonic readings are unreliable right now
     };
+
+    // True if at least 2 of the given readings lie within STABLE_SPREAD_CM of the
+    // median. An object that suddenly appears (a car cutting in) is confirmed as
+    // soon as a second reading agrees; a single glitch reading never is.
+    inline bool medianConfirmed(const float *readings, int n, float median)
+    {
+        int agree = 0;
+
+        for (int i = 0; i < n; i++)
+        {
+            if (fabsf(readings[i] - median) <= STABLE_SPREAD_CM)
+            {
+                agree++;
+            }
+        }
+
+        return agree >= 2;
+    }
+
+    // Straight-line fit through the recent distance samples (least squares).
+    // speed  = slope in cm/s (negative = getting closer)
+    // spread = how far the samples scatter AROUND that line (residual standard
+    //          deviation). A steady approach lies on the line, so it counts as
+    //          steady; only noise and spikes scatter off it.
+    struct Trend
+    {
+        bool valid; // needs at least 3 samples
+        float speedCms;
+        float spreadCm;
+    };
+
+    inline Trend fitTrend(const float *xs, const float *ys, int n)
+    {
+        Trend t = {false, 0, 0};
+
+        if (n < 3)
+        {
+            return t;
+        }
+
+        float mx = 0, my = 0;
+        for (int i = 0; i < n; i++)
+        {
+            mx += xs[i];
+            my += ys[i];
+        }
+        mx /= n;
+        my /= n;
+
+        float num = 0, den = 0;
+        for (int i = 0; i < n; i++)
+        {
+            num += (xs[i] - mx) * (ys[i] - my);
+            den += (xs[i] - mx) * (xs[i] - mx);
+        }
+
+        float slope = den > 0 ? num / den : 0;
+
+        float ss = 0;
+        for (int i = 0; i < n; i++)
+        {
+            float residual = ys[i] - (my + slope * (xs[i] - mx));
+            ss += residual * residual;
+        }
+
+        t.valid = true;
+        t.speedCms = slope;
+        t.spreadCm = sqrtf(ss / n);
+        return t;
+    }
 
     inline bool modeRuns(Mode mode, CheckId check)
     {
@@ -206,15 +277,20 @@ namespace ew
                 {
                     v.checks[CHK_MOTION] = CHECK_SKIP; // knock: fall back to the other checks
                 }
-                else if (!ev.hasSpread)
+                else if (!ev.hasSpread && !ev.confirmed)
                 {
                     v.checks[CHK_MOTION] = CHECK_FAIL; // not enough readings to trust
                 }
                 else
                 {
-                    bool steady = ev.spreadCm <= STABLE_SPREAD_CM;
-                    bool notLeaving = !ev.hasSpeed || ev.speedCms < MAX_RECEDING_CMS;
-                    v.checks[CHK_MOTION] = (steady && notLeaving) ? CHECK_PASS : CHECK_FAIL;
+                    // Reliable if the readings follow a smooth trend (steady or approaching)
+                    // OR the distance used is confirmed by a second reading (sudden cut-in).
+                    bool smooth = ev.hasSpread && ev.spreadCm <= STABLE_SPREAD_CM;
+                    bool reliable = smooth || ev.confirmed;
+                    // The speed is only meaningful when the trend is smooth: a jump or a
+                    // single glitch bends the fitted line and fakes a large speed.
+                    bool notLeaving = !(smooth && ev.hasSpeed && ev.speedCms >= MAX_RECEDING_CMS);
+                    v.checks[CHK_MOTION] = (reliable && notLeaving) ? CHECK_PASS : CHECK_FAIL;
                 }
             }
         }

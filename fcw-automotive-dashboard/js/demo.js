@@ -91,9 +91,12 @@ export class Simulator {
     const n = pts.length;
     const mx = pts.reduce((s, p) => s + p[0], 0) / n;
     const my = pts.reduce((s, p) => s + p[1], 0) / n;
-    let num = 0, den = 0, ss = 0;
-    for (const [x, y] of pts) { num += (x - mx) * (y - my); den += (x - mx) ** 2; ss += (y - my) ** 2; }
+    let num = 0, den = 0;
+    for (const [x, y] of pts) { num += (x - mx) * (y - my); den += (x - mx) ** 2; }
     const v = den ? num / den : 0;               // cm/s, negative = closing
+    // spread AROUND the trend line: a steady approach is not noise
+    let ss = 0;
+    for (const [x, y] of pts) ss += (y - (my + v * (x - mx))) ** 2;
     const sd = Math.sqrt(ss / n);
     const last = pts[pts.length - 1][1];
     const ttc = v < -1 ? last / -v : null;
@@ -170,8 +173,14 @@ export class Simulator {
       });
       run("motion", () => {
         if (Math.abs(a) > 0.5) return "skip";                 // IMU shock: ultrasonic unreliable, fall back
-        if (k.sd === null) return "fail";                     // not enough evidence
-        return k.sd <= 8 && (k.v === null || k.v < 40) ? "pass" : "fail"; // stable & not receding fast
+        // the distance used is backed by at least 2 of the last 3 readings (a sudden cut-in counts)
+        const recent = this.history.slice(-3).filter(x => x !== null);
+        const confirmed = d !== null && recent.filter(x => Math.abs(x - d) <= 8).length >= 2;
+        if (k.sd === null && !confirmed) return "fail";       // not enough evidence
+        const smooth = k.sd !== null && k.sd <= 8;
+        const reliable = smooth || confirmed;                 // smooth trend, or confirmed reading
+        const leaving = smooth && k.v !== null && k.v >= 40;  // speed only trusted on a smooth trend
+        return reliable && !leaving ? "pass" : "fail";
       });
     }
     if (msg.fmt === "v2" && checks.auth === "pass" && checks.fresh === "pass") this.lastSeq[msg.id] = msg.seq;

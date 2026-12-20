@@ -825,6 +825,12 @@ void setup()
     Serial.printf("Sequence numbers continue from %lu\n", (unsigned long)seqCounter);
 
     WiFi.mode(WIFI_STA);
+
+    // Keep the radio always on. With the default modem sleep, the defender's
+    // reply can wait for the next beacon (~100-300 ms), which inflated round
+    // trips to 284 ms and lost some replies.
+    WiFi.setSleepMode(WIFI_NONE_SLEEP);
+
     wifiMulti.addAP(HOME_SSID, HOME_PASS);
     wifiMulti.addAP(HOTSPOT_SSID, HOTSPOT_PASS);
 

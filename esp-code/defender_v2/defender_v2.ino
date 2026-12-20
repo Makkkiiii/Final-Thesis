@@ -48,6 +48,18 @@ WiFiUDP udp;
 const unsigned int UDP_PORT = 4210;
 char incomingPacket[256];
 
+// Some networks (routers with extenders or mesh) deliver the same packet twice,
+// a few milliseconds apart. A byte-identical copy from the same sender within
+// this window is a network duplicate, not a new warning: it is dropped without
+// a decision, an ACK or a trial. (A deliberate REPLAY arrives much later and is
+// still judged - and rejected - by the freshness check.)
+const unsigned long DUPLICATE_WINDOW_MS = 250;
+char lastPacket[256];
+size_t lastPacketLength = 0;
+IPAddress lastPacketFrom;
+unsigned long lastPacketAt = 0;
+unsigned long duplicatesDropped = 0;
+
 // =========================
 // Pins
 // =========================
@@ -473,8 +485,11 @@ const DistanceSample &recentSample(int i)
 }
 
 // Median of the valid samples among the last MEDIAN_WINDOW.
-bool medianDistance(float &out)
+// confirmed = at least 2 of those samples agree with the median.
+bool medianDistance(float &out, bool &confirmed)
 {
+    confirmed = false;
+
     float v[MEDIAN_WINDOW];
     int n = 0;
 
@@ -508,10 +523,11 @@ bool medianDistance(float &out)
     }
 
     out = v[n / 2];
+    confirmed = ew::medianConfirmed(v, n, out);
     return true;
 }
 
-// Least-squares closing speed and spread over the last TREND_WINDOW samples.
+// Closing speed and spread (around the trend line) over the last TREND_WINDOW samples.
 Kinematics computeKinematics()
 {
     Kinematics k = {false, 0, false, 0, false, 0};
@@ -544,34 +560,17 @@ Kinematics computeKinematics()
         n++;
     }
 
-    if (n < 3)
+    ew::Trend trend = ew::fitTrend(xs, ys, n);
+
+    if (!trend.valid)
     {
         return k;
     }
 
-    float mx = 0, my = 0;
-
-    for (int i = 0; i < n; i++)
-    {
-        mx += xs[i];
-        my += ys[i];
-    }
-    mx /= n;
-    my /= n;
-
-    float num = 0, den = 0, ss = 0;
-
-    for (int i = 0; i < n; i++)
-    {
-        num += (xs[i] - mx) * (ys[i] - my);
-        den += (xs[i] - mx) * (xs[i] - mx);
-        ss += (ys[i] - my) * (ys[i] - my);
-    }
-
     k.hasSpeed = true;
-    k.speedCms = den > 0 ? num / den : 0;
+    k.speedCms = trend.speedCms;
     k.hasSpread = true;
-    k.spreadCm = sqrtf(ss / n);
+    k.spreadCm = trend.spreadCm;
 
     if (k.speedCms < -1.0f)
     {
@@ -770,6 +769,28 @@ void handlePacket()
         return;
     }
 
+    // Network duplicate of the packet just handled: drop it.
+    unsigned long nowMs = millis();
+
+    if (!oversize &&
+        (size_t)length == lastPacketLength &&
+        senderIP == lastPacketFrom &&
+        nowMs - lastPacketAt < DUPLICATE_WINDOW_MS &&
+        memcmp(incomingPacket, lastPacket, (size_t)length) == 0)
+    {
+        duplicatesDropped++;
+        Serial.printf("Network duplicate dropped (%lu so far).\n", duplicatesDropped);
+        return;
+    }
+
+    if (!oversize)
+    {
+        memcpy(lastPacket, incomingPacket, (size_t)length);
+        lastPacketLength = (size_t)length;
+        lastPacketFrom = senderIP;
+        lastPacketAt = nowMs;
+    }
+
     // ---- decision (timed) ----
     bool verifyMac = ew::modeRuns(cfg.mode, ew::CHK_AUTH);
     ew::Warning w;
@@ -787,7 +808,7 @@ void handlePacket()
     Kinematics k = computeKinematics();
 
     ew::Evidence ev;
-    ev.hasDistance = medianDistance(ev.distanceCm);
+    ev.hasDistance = medianDistance(ev.distanceCm, ev.confirmed);
     if (!ev.hasDistance)
     {
         ev.distanceCm = 0;

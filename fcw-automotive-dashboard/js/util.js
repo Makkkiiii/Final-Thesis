@@ -59,7 +59,10 @@ export function reasonText(t) {
     case "fresh": return `Replay detected: sequence #${t.seq ?? "?"} was already used.`;
     case "proximity": return d === null ? "No echo: nothing detected ahead, so no physical evidence of a hazard." : `Nothing within ${f0(thr)} cm: nearest object is ${f1(d)} cm away.`;
     case "consistency": return d === null ? "Claimed hazard not seen: no object measured." : `Exaggerated claim: hazard claimed at ${f0(t.claim_cm)} cm, but the nearest object is ${f1(d)} cm away.`;
-    case "motion": return "Unstable sensor readings: the local evidence is not reliable.";
+    case "motion":
+      if (t.v_cms !== null && t.v_cms >= 40) return `Object moving away (${f1(t.v_cms)} cm/s) or erratic readings: no reliable collision course.`;
+      if (t.v_cms === null) return "Too few sensor readings: the local evidence is not reliable.";
+      return "Erratic sensor readings: the local evidence is not reliable.";
     default: return "Warning rejected.";
   }
 }
