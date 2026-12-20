@@ -165,7 +165,8 @@ export class Simulator {
       run("proximity", () => (d !== null && d <= this.cfg.thr_cm ? "pass" : "fail"));
       run("consistency", () => {
         if (msg.claim_cm == null) return "skip";
-        return d !== null && Math.abs(d - msg.claim_cm) <= this.cfg.tol_cm ? "pass" : "fail";
+        // one-sided: only a hazard farther away than claimed fails; a closer one is real and more urgent
+        return d !== null && d <= msg.claim_cm + this.cfg.tol_cm ? "pass" : "fail";
       });
       run("motion", () => {
         if (Math.abs(a) > 0.5) return "skip";                 // IMU shock: ultrasonic unreliable, fall back

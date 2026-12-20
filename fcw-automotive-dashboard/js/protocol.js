@@ -18,7 +18,7 @@ export const CHECKS = [
   { id: "auth",        label: "Signature",   hint: "HMAC-SHA256 matches the shared key" },
   { id: "fresh",       label: "Freshness",   hint: "Sequence number is new for this sender (no replay)" },
   { id: "proximity",   label: "Proximity",   hint: "Ultrasonic sees an object within the threshold" },
-  { id: "consistency", label: "Claim match", hint: "Measured distance agrees with the claimed distance" },
+  { id: "consistency", label: "Claim match", hint: "The hazard is not farther away than claimed (plus the tolerance)" },
   { id: "motion",      label: "Motion",      hint: "Readings are stable and the IMU shows no shock" }
 ];
 

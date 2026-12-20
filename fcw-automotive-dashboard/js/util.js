@@ -58,7 +58,7 @@ export function reasonText(t) {
     case "auth": return t.fmt === "v1" ? "Unsigned legacy message: the sender cannot be verified." : "Invalid signature: the sender is not trusted.";
     case "fresh": return `Replay detected: sequence #${t.seq ?? "?"} was already used.`;
     case "proximity": return d === null ? "No echo: nothing detected ahead, so no physical evidence of a hazard." : `Nothing within ${f0(thr)} cm: nearest object is ${f1(d)} cm away.`;
-    case "consistency": return `Claim does not match reality: claimed ${f0(t.claim_cm)} cm, measured ${f1(d)} cm.`;
+    case "consistency": return d === null ? "Claimed hazard not seen: no object measured." : `Exaggerated claim: hazard claimed at ${f0(t.claim_cm)} cm, but the nearest object is ${f1(d)} cm away.`;
     case "motion": return "Unstable sensor readings: the local evidence is not reliable.";
     default: return "Warning rejected.";
   }
@@ -76,7 +76,7 @@ export function checkDetail(t, id, state, inMode) {
     case "auth": return state === "pass" ? "HMAC-SHA256 valid" : t.fmt === "v1" ? "no signature" : "HMAC mismatch";
     case "fresh": return state === "pass" ? `seq #${t.seq} is new` : `seq #${t.seq} already seen`;
     case "proximity": return t.d_cm === null ? "no echo" : `${f1(t.d_cm)} cm ${state === "pass" ? "≤" : ">"} ${f0(t.thr_cm ?? 100)} cm`;
-    case "consistency": return t.d_cm === null ? "no measurement" : `Δ ${f0(Math.abs(t.d_cm - t.claim_cm))} cm ${state === "pass" ? "≤" : ">"} ${f0(t.tol_cm ?? 25)} cm tolerance`;
+    case "consistency": return t.d_cm === null ? "no measurement" : `${f1(t.d_cm)} cm ${state === "pass" ? "≤" : ">"} claim ${f0(t.claim_cm)} + ${f0(t.tol_cm ?? 25)} cm`;
     case "motion": return `${(t.motion || "—").toLowerCase()} · ${t.v_cms === null ? "—" : `${f1(t.v_cms)} cm/s`}`;
     default: return "";
   }
